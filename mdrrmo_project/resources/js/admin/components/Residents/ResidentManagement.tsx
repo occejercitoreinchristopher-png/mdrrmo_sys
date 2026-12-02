@@ -12,8 +12,9 @@ export default function ResidentManagement({ users = [], pagination = undefined 
                 users={users}
                 pagination={pagination || undefined}
                 roleFilter="resident"
+                category="Community Resident Registry"
                 title="Resident Management"
-                subtitle="Manage all registered residents who can report incidents."
+                subtitle="Manage registered resident accounts, contact information, barangay records, and account access status."
                 canCreate={false}
             />
         </div>

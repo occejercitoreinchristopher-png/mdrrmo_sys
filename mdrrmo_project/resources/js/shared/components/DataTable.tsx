@@ -71,9 +71,9 @@ export default function DataTable<T extends Record<string, any>>({
                                             : undefined
                                     }
                                     className={clsx(
-                                        'text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap',
+                                        'text-left px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap',
                                         col.sortable &&
-                                            'cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors',
+                                            'cursor-pointer select-none hover:text-slate-950 dark:hover:text-white transition-colors',
                                     )}
                                 >
                                     <span className="flex items-center gap-1">
@@ -120,7 +120,7 @@ export default function DataTable<T extends Record<string, any>>({
                                     {columns.map((col) => (
                                         <td
                                             key={col.key}
-                                            className="px-4 py-3 text-slate-800 dark:text-slate-300 whitespace-nowrap"
+                                            className="px-4 py-3 text-slate-900 dark:text-slate-200 whitespace-nowrap"
                                         >
                                             {col.render
                                                 ? col.render(row[col.key], row, i)

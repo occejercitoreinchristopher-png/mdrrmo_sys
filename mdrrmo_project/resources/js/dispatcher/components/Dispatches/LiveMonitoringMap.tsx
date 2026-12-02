@@ -1204,11 +1204,11 @@ export default function LiveMonitoringMap({
                     <div className="flex items-center gap-2 bg-white/95 dark:bg-[#090e1a]/95 backdrop-blur-xl px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-lg text-xs">
                         <Radio className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 animate-pulse" />
                         <span className="font-bold text-slate-900 dark:text-white">Live Responders Fleet</span>
-                        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">({dispatches.length} active runs)</span>
+                        <span className="text-slate-700 dark:text-slate-300 text-[11px] font-semibold">({dispatches.length} active runs)</span>
                     </div>
 
                     {verifiedIncidents.length > 0 && (
-                        <div className="flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 backdrop-blur-xl px-3 py-1.5 rounded-xl shadow-lg text-xs font-bold animate-pulse">
+                        <div className="flex items-center gap-1.5 bg-amber-50/95 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 backdrop-blur-xl px-3 py-1.5 rounded-xl shadow-lg text-xs font-bold animate-pulse">
                             <AlertCircle className="w-3.5 h-3.5" />
                             <span>{verifiedIncidents.length} Pending Triage Pin{verifiedIncidents.length > 1 ? 's' : ''} on Map</span>
                         </div>

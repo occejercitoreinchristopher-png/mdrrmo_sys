@@ -96,12 +96,12 @@ function InfoFieldCard({
                     <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider leading-none">
+                    <p className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider leading-none">
                         {label}
                     </p>
                     <p
                         className={clsx(
-                            'text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-1 break-words leading-relaxed tracking-tight',
+                            'text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-1 break-words leading-relaxed tracking-tight',
                             uppercaseValue && 'uppercase',
                             mono && 'font-mono'
                         )}
@@ -117,7 +117,7 @@ function InfoFieldCard({
                     type="button"
                     onClick={action.onClick}
                     title={action.title}
-                    className="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors shrink-0 ml-2 cursor-pointer mt-0.5"
+                    className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors shrink-0 ml-2 cursor-pointer mt-0.5"
                 >
                     <action.icon className="w-3.5 h-3.5" />
                 </button>
@@ -142,8 +142,8 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
     const designation = user?.position || (isAdmin ? 'Administrator' : 'Emergency Dispatcher');
     const roleBadgeText = isAdmin ? 'Administrator' : 'Dispatcher';
     const roleBadgeStyle = isAdmin
-        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
+        ? 'bg-blue-50 text-blue-700 border-blue-200 sm:bg-blue-500/25 sm:text-blue-100 sm:border-blue-300/40 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30'
+        : 'bg-rose-50 text-rose-700 border-rose-200 sm:bg-rose-500/25 sm:text-rose-100 sm:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-400/30';
     const commandCenter = isAdmin
         ? `${designation} • Municipal Disaster Operations Command`
         : `${designation} • Emergency Operations & Dispatch Center`;
@@ -347,13 +347,13 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                         <div className="absolute -bottom-16 left-1/4 w-80 h-80 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none" />
 
                         {/* Banner Agency Watermark / Title */}
-                        <div className="absolute inset-0 px-6 sm:px-8 flex items-center justify-between pointer-events-none">
-                            <div className="space-y-1">
-                                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase bg-white/10 text-cyan-200 backdrop-blur-md border border-white/15">
+                        <div className="absolute inset-0 px-6 sm:px-8 pt-5 sm:pt-6 flex items-start justify-between pointer-events-none">
+                            <div className="space-y-1.5">
+                                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase bg-white/15 text-white backdrop-blur-md border border-white/25">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                     {bannerAgency}
                                 </span>
-                                <p className="text-white/60 text-xs sm:text-sm font-medium tracking-wide uppercase">
+                                <p className="text-white/90 text-xs sm:text-sm font-semibold tracking-wide uppercase">
                                     MDRRMO OPOL • Misamis Oriental Operations Center
                                 </p>
                             </div>
@@ -361,7 +361,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                     </div>
 
                     {/* Identity Content Row overlapping banner */}
-                    <div className="px-6 sm:px-8 pb-6 sm:pb-8 pt-0">
+                    <div className="px-6 sm:px-8 pb-6 sm:pb-8 pt-0 relative z-10">
                         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 -mt-16 sm:-mt-20">
                             {/* Avatar & User Core Details */}
                             <div className="flex flex-col sm:flex-row sm:items-end gap-5">
@@ -412,18 +412,18 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                 </div>
 
                                 {/* Names and Badges */}
-                                <div className="space-y-1.5 min-w-0">
+                                <div className="space-y-2 min-w-0 relative z-10">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight uppercase">
+                                        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 sm:text-white dark:text-white tracking-tight uppercase sm:drop-shadow-xs">
                                             {displayFullName}
                                         </h1>
-                                        <span className={clsx("inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border", roleBadgeStyle)}>
+                                        <span className={clsx("inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border backdrop-blur-md", roleBadgeStyle)}>
                                             <ShieldCheck className="w-3 h-3" />
                                             {roleBadgeText}
                                         </span>
                                     </div>
 
-                                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+                                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-semibold">
                                         {commandCenter}
                                     </p>
                                 </div>
@@ -438,7 +438,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                         'px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer',
                                         activeTab === 'overview'
                                             ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm'
-                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+                                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
                                     )}
                                 >
                                     Overview
@@ -451,7 +451,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                         'px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
                                         activeTab === 'security'
                                             ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm'
-                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+                                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
                                     )}
                                 >
                                     <Lock className="w-3 h-3" />
@@ -507,7 +507,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
 
                             <div className="space-y-4">
                                 <div>
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                         OFFICIAL OFFICER ID
                                     </p>
                                     <div className="flex items-center justify-between mt-1">
@@ -522,7 +522,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                                     'Officer ID'
                                                 )
                                             }
-                                            className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                                            className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                                         >
                                             <Copy className="w-3.5 h-3.5" />
                                         </button>
@@ -530,28 +530,28 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                 </div>
 
                                 <div>
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                         CLEARANCE LEVEL
                                     </p>
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                                         {clearanceLevel}
                                     </p>
                                 </div>
 
                                 <div>
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                         OFFICIAL DESIGNATION
                                     </p>
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                                         {designation}
                                     </p>
                                 </div>
 
                                 <div>
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                         COMMAND JURISDICTION
                                     </p>
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                                         Municipality of Opol, Misamis Oriental
                                     </p>
                                 </div>
@@ -562,20 +562,20 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                         <div className="p-6 rounded-3xl bg-white dark:bg-[#0c1220] border border-slate-200/90 dark:border-white/10 shadow-xs space-y-3">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <Lock className="w-4 h-4 text-slate-500" />
+                                    <Lock className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
                                         Security Credentials
                                     </h3>
                                 </div>
                                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                                 Password protected with bcrypt encryption and active session validation.
                             </p>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('security')}
-                                className="w-full py-2 px-3 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 border border-slate-200/80 dark:border-white/10 transition-colors cursor-pointer text-center"
+                                className="w-full py-2 px-3 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 border border-slate-200/80 dark:border-white/10 transition-colors cursor-pointer text-center"
                             >
                                 Update Security Password
                             </button>
@@ -594,7 +594,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                             <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                                                 Personal Details
                                             </h3>
-                                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
                                                 Verified identification and personal background records.
                                             </p>
                                         </div>
@@ -657,7 +657,7 @@ export default function Profile({ user: propUser, status }: ProfileProps) {
                                             <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                                                 Contact & Location
                                             </h3>
-                                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
                                                 Direct telecommunications and designated residential address.
                                             </p>
                                         </div>

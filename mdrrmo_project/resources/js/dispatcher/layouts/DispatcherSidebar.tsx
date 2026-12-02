@@ -30,6 +30,7 @@ interface SubItem {
     label: string;
     icon: any;
     href: string;
+    badge?: number;
 }
 
 interface NavItemProps {
@@ -76,8 +77,8 @@ function NavItem({ icon: Icon, label, href, active, badge, subItems, currentUrl,
                     isDirectActive
                         ? 'text-white'
                         : isSubActive
-                            ? 'text-red-600 dark:text-red-400'
-                            : 'text-slate-400 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
+                            ? 'text-red-400'
+                            : 'text-slate-300 group-hover:text-white'
                 )}
             />
             {!collapsed && (
@@ -85,7 +86,11 @@ function NavItem({ icon: Icon, label, href, active, badge, subItems, currentUrl,
                     <span
                         className={clsx(
                             'truncate flex-1 text-left text-[14px] leading-none transition-all',
-                            isDirectActive ? 'font-semibold' : 'font-medium'
+                            isDirectActive
+                                ? 'font-bold text-white'
+                                : isSubActive
+                                    ? 'font-bold text-white'
+                                    : 'font-semibold text-slate-200 group-hover:text-white'
                         )}
                     >
                         {label}
@@ -93,10 +98,10 @@ function NavItem({ icon: Icon, label, href, active, badge, subItems, currentUrl,
                     {badge !== undefined && badge > 0 && (
                         <span
                             className={clsx(
-                                'px-1.5 py-0.5 text-[11px] font-semibold rounded-full transition-colors leading-none',
+                                'px-2 py-0.5 text-xs font-black rounded-full transition-colors leading-none shrink-0',
                                 isDirectActive
-                                    ? 'bg-white text-red-600 shadow-xs'
-                                    : 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
+                                    ? 'bg-white text-[#F61509] shadow-xs'
+                                    : 'bg-[#F61509] text-white shadow-sm shadow-red-500/50 border border-red-400/40'
                             )}
                         >
                             {badge}
@@ -105,8 +110,8 @@ function NavItem({ icon: Icon, label, href, active, badge, subItems, currentUrl,
                     {subItems && (
                         <ChevronDown
                             className={clsx(
-                                'w-3.5 h-3.5 text-slate-400 dark:text-slate-400 transition-transform duration-200 shrink-0 ml-1',
-                                isOpen ? 'rotate-180 text-slate-600 dark:text-slate-300' : ''
+                                'w-3.5 h-3.5 text-slate-300 transition-transform duration-200 shrink-0 ml-1',
+                                isOpen ? 'rotate-180 text-white' : ''
                             )}
                         />
                     )}
@@ -125,15 +130,15 @@ function NavItem({ icon: Icon, label, href, active, badge, subItems, currentUrl,
     );
 
     const btnClass = clsx(
-        'flex items-center transition-colors duration-150 group relative outline-none cursor-pointer select-none text-left',
+        'flex items-center transition-all duration-150 group relative outline-none cursor-pointer select-none text-left',
         collapsed
             ? 'w-9 h-9 mx-auto justify-center rounded-lg'
-            : 'w-full gap-2.5 px-2.5 py-2 rounded-lg',
+            : 'w-full gap-2.5 px-2.5 py-2 rounded-xl',
         isDirectActive
-            ? 'bg-red-600 text-white font-semibold shadow-xs'
+            ? 'bg-[#F61509] text-white font-bold shadow-md shadow-red-600/30'
             : isSubActive
-                ? 'bg-slate-200/70 dark:bg-slate-800/60 text-slate-900 dark:text-white font-medium'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-slate-800/40'
+                ? 'bg-slate-800 text-white font-bold border border-slate-700/80 shadow-xs'
+                : 'text-slate-200 hover:text-white hover:bg-white/10 font-semibold'
     );
 
     return (
@@ -192,19 +197,33 @@ function NavItem({ icon: Icon, label, href, active, badge, subItems, currentUrl,
                                         }
                                     }}
                                     className={clsx(
-                                        'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[13px] transition-colors duration-150 cursor-pointer text-left',
+                                        'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13.5px] transition-all duration-150 cursor-pointer text-left',
                                         subActive
-                                            ? 'bg-red-600 text-white font-semibold shadow-xs'
-                                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-slate-800/40 font-normal'
+                                            ? 'bg-[#F61509] text-white font-bold shadow-md shadow-red-600/30 ring-1 ring-red-400/40'
+                                            : 'text-slate-200 hover:text-white hover:bg-white/10 font-semibold'
                                     )}
                                 >
-                                    <SubIcon
-                                        className={clsx(
-                                            'w-3.5 h-3.5 shrink-0 transition-colors',
-                                            subActive ? 'text-white' : 'text-slate-400 dark:text-slate-500'
-                                        )}
-                                    />
-                                    <span className="truncate leading-none">{subItem.label}</span>
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <SubIcon
+                                            className={clsx(
+                                                'w-4 h-4 shrink-0 transition-colors',
+                                                subActive ? 'text-white' : 'text-slate-300 group-hover:text-white'
+                                            )}
+                                        />
+                                        <span className="truncate leading-none">{subItem.label}</span>
+                                    </div>
+                                    {subItem.badge !== undefined && subItem.badge > 0 && (
+                                        <span
+                                            className={clsx(
+                                                'px-2 py-0.5 text-xs font-black rounded-full leading-none shrink-0',
+                                                subActive
+                                                    ? 'bg-white text-[#F61509] shadow-xs'
+                                                    : 'bg-[#F61509] text-white shadow-sm shadow-red-500/40 border border-red-400/30'
+                                            )}
+                                        >
+                                            {subItem.badge}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}
@@ -219,9 +238,9 @@ function NavGroup({ group, items, currentUrl, collapsed, index }: any) {
     return (
         <div className={clsx(collapsed ? 'mb-2' : 'mb-4', index === 0 ? 'mt-0.5' : '')}>
             {collapsed ? (
-                index > 0 && <div className="w-6 h-px bg-slate-200 dark:bg-slate-800 mx-auto my-2" />
+                index > 0 && <div className="w-6 h-px bg-slate-700 mx-auto my-2" />
             ) : (
-                <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-2.5 mb-1.5 select-none">
+                <p className="text-[11px] font-black text-slate-300 uppercase tracking-widest px-3 mb-1.5 select-none">
                     {group}
                 </p>
             )}
@@ -264,7 +283,7 @@ export default function DispatcherSidebar({ collapsed, onToggle }: { collapsed: 
                     href: '/dispatcher/incidents',
                     badge: incidentCounts.active,
                     subItems: [
-                        { label: 'Active Incidents', icon: Siren, href: '/dispatcher/incidents?status=active' },
+                        { label: 'Active Incidents', icon: Siren, href: '/dispatcher/incidents?status=active', badge: incidentCounts.active },
                         { label: 'Incident Heatmap', icon: MapPinned, href: '/dispatcher/accident-heatmap' },
                         { label: 'Incident Records', icon: ClipboardList, href: '/dispatcher/incidents?status=history' },
                     ]
@@ -291,14 +310,18 @@ export default function DispatcherSidebar({ collapsed, onToggle }: { collapsed: 
     return (
         <aside
             className={clsx(
-                "h-full flex flex-col bg-white dark:bg-[#080d1a] border-r border-slate-200 dark:border-slate-800/80 transition-all duration-200 ease-in-out relative shrink-0 z-30 select-none font-['Inter',-apple-system,BlinkMacSystemFont,sans-serif] antialiased",
+                "h-full flex flex-col bg-gradient-to-b from-slate-900 via-[#0d1527] to-slate-900 border-r border-slate-800/80 transition-all duration-200 ease-in-out relative shrink-0 z-30 select-none font-['Inter',-apple-system,BlinkMacSystemFont,sans-serif] antialiased text-white overflow-hidden shadow-2xl",
                 collapsed ? 'w-[68px]' : 'w-[260px]'
             )}
         >
+            {/* Subtle luxury ambient glows */}
+            <div className="absolute -top-24 -left-24 w-60 h-60 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -right-24 w-60 h-60 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+
             {/* Header: Brand Seal & Collapse Button */}
             <div
                 className={clsx(
-                    'h-15 flex items-center border-b border-slate-200/80 dark:border-slate-800/80 shrink-0',
+                    'h-15 flex items-center border-b border-slate-800/80 shrink-0 relative z-10',
                     collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
                 )}
             >
@@ -314,14 +337,14 @@ export default function DispatcherSidebar({ collapsed, onToggle }: { collapsed: 
                     {!collapsed && (
                         <div className="overflow-hidden min-w-0">
                             <div className="flex items-center gap-1.5">
-                                <span className="text-[16px] font-semibold text-slate-900 dark:text-white tracking-tight uppercase leading-none">
+                                <span className="text-[16px] font-bold text-white tracking-tight uppercase leading-none">
                                     MDRRMO
                                 </span>
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-600 dark:text-red-400 font-mono uppercase tracking-wider">
+                                <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-red-600/30 text-red-400 font-mono uppercase tracking-wider border border-red-500/40">
                                     CAD
                                 </span>
                             </div>
-                            <p className="text-[12px] text-slate-500 dark:text-slate-400 font-normal tracking-normal truncate leading-none mt-1">
+                            <p className="text-[12px] text-slate-300 font-semibold tracking-normal truncate leading-none mt-1">
                                 Dispatcher Panel
                             </p>
                         </div>
@@ -333,7 +356,7 @@ export default function DispatcherSidebar({ collapsed, onToggle }: { collapsed: 
                     <button
                         type="button"
                         onClick={onToggle}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                         title="Collapse sidebar"
                     >
                         <PanelLeftClose className="w-4 h-4" />
@@ -343,11 +366,11 @@ export default function DispatcherSidebar({ collapsed, onToggle }: { collapsed: 
 
             {/* Expand Toggle Button INSIDE Sidebar Panel when Collapsed */}
             {collapsed && (
-                <div className="py-2 px-2 border-b border-slate-100 dark:border-slate-800/50 flex justify-center">
+                <div className="py-2 px-2 border-b border-slate-800/80 flex justify-center relative z-10">
                     <button
                         type="button"
                         onClick={onToggle}
-                        className="w-9 h-9 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer group relative"
+                        className="w-9 h-9 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer group relative"
                         title="Expand sidebar"
                     >
                         <PanelLeft className="w-4 h-4" />
@@ -362,7 +385,7 @@ export default function DispatcherSidebar({ collapsed, onToggle }: { collapsed: 
             {/* Navigation Scrollable Body */}
             <div
                 className={clsx(
-                    'flex-1 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800',
+                    'flex-1 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-800 relative z-10',
                     collapsed ? 'px-2 py-3' : 'px-2.5 py-3.5'
                 )}
             >

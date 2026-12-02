@@ -189,6 +189,7 @@ export default function IncidentTypeTable({
     return (
         <div className="space-y-6">
             <PageHeader
+                category="System Configuration"
                 title="Emergency Incident Types"
                 subtitle="Manage official emergency categories configured for web dispatchers and resident mobile app."
                 actions={

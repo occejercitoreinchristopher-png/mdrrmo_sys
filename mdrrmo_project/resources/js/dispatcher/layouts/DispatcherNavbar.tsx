@@ -136,12 +136,16 @@ export default function DispatcherNavbar({ collapsed, onToggle }) {
         : 'DP';
 
     return (
-        <header className="h-16 bg-white/90 dark:bg-[#090e1a]/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between px-4 md:px-6 lg:px-8 flex-shrink-0 z-20 transition-colors duration-300">
+        <header className="h-16 bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 border-b border-slate-800/80 flex items-center justify-between px-4 md:px-6 lg:px-8 flex-shrink-0 z-20 text-white shadow-md relative overflow-hidden">
+            {/* Subtle luxury ambient glows */}
+            <div className="absolute -top-12 -right-12 w-48 h-48 bg-blue-600/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-red-600/10 rounded-full blur-2xl pointer-events-none" />
+
             {/* Left Section */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 relative z-10">
                 <button
                     onClick={onToggle}
-                    className="md:hidden p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    className="md:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                     title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 >
                     {collapsed ? (
@@ -152,16 +156,16 @@ export default function DispatcherNavbar({ collapsed, onToggle }) {
                 </button>
 
                 {/* Live status indicator */}
-                <div className="hidden sm:flex items-center gap-2 bg-[#F61509]/10 border border-[#F61509]/20 rounded-full px-3 py-1">
+                <div className="hidden sm:flex items-center gap-2 bg-[#F61509]/20 border border-[#F61509]/45 rounded-full px-3 py-1">
                     <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F61509] opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#F61509]" />
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff4d45] opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ff4d45]" />
                     </span>
-                    <span className="text-[11px] font-bold text-[#F61509] tracking-wider uppercase">DISPATCH LIVE</span>
+                    <span className="text-[11px] font-bold text-[#ff6b63] tracking-wider uppercase">DISPATCH LIVE</span>
                 </div>
 
                 {/* Live Accurate Real-Time Clock */}
-                <div className="hidden lg:flex items-center gap-2 bg-slate-100/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl px-3 py-1 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-sm tabular-nums" title="Real-time synchronized local clock">
+                <div className="hidden lg:flex items-center gap-2 bg-slate-800/70 border border-slate-700/60 rounded-xl px-3 py-1 font-mono text-xs font-semibold text-slate-200 shadow-sm tabular-nums" title="Real-time synchronized local clock">
                     <Clock className="w-3.5 h-3.5 text-[#F61509]" />
                     <span suppressHydrationWarning>{mounted ? `${dateStr} • ${timeStr}` : '—'}</span>
                 </div>
@@ -178,11 +182,11 @@ export default function DispatcherNavbar({ collapsed, onToggle }) {
             </div>
 
             {/* Right Section: Alerts, Theme Toggle, Profile & Logout */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 relative z-10">
                 {/* Alert bell */}
                 <div className="relative">
                     <button
-                        className="relative p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        className="relative p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                         onClick={handleToggleNotif}
                         title={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'Notifications'}
                     >
@@ -191,7 +195,7 @@ export default function DispatcherNavbar({ collapsed, onToggle }) {
                         {unreadCount > 0 && (
                             <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F61509] opacity-75" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#F61509] ring-2 ring-white dark:ring-[#090e1a]" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#F61509] ring-2 ring-slate-900" />
                             </span>
                         )}
                     </button>
@@ -317,19 +321,19 @@ export default function DispatcherNavbar({ collapsed, onToggle }) {
                 {/* User Profile Pill */}
                 <Link
                     href="/profile"
-                    className="flex items-center gap-2.5 pl-3 border-l border-slate-200/80 dark:border-white/10 group cursor-pointer"
+                    className="flex items-center gap-2.5 pl-3 border-l border-slate-800 group cursor-pointer"
                     title="View My Profile"
                 >
                     <div className="hidden md:block text-right">
-                        <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#F61509] transition-colors leading-tight">
+                        <p className="text-xs sm:text-sm font-semibold text-white group-hover:text-blue-300 transition-colors leading-tight">
                             {user ? `${user.first_name} ${user.last_name}` : 'Dispatcher'}
                         </p>
-                        <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-tight capitalize font-medium mt-0.5">
+                        <p className="text-[11px] sm:text-xs text-slate-300 leading-tight capitalize font-medium mt-0.5">
                             {String(user?.role ?? 'Dispatcher')}
                         </p>
                     </div>
                     {/* Avatar */}
-                    <div className="w-9 h-9 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform ring-1 ring-slate-900/10 dark:ring-white/20 overflow-hidden">
+                    <div className="w-9 h-9 rounded-xl bg-slate-800 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform ring-1 ring-white/10 border border-slate-700/60 overflow-hidden">
                         {user?.profile_photo_url ? (
                             <img src={user.profile_photo_url as string} alt="" className="w-full h-full object-cover" />
                         ) : (
@@ -341,7 +345,7 @@ export default function DispatcherNavbar({ collapsed, onToggle }) {
                 {/* Logout */}
                 <button
                     onClick={handleLogout}
-                    className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                    className="p-2 rounded-xl text-slate-300 hover:text-red-400 hover:bg-white/10 transition-colors cursor-pointer"
                     title="Sign out"
                 >
                     <LogOut className="w-4 h-4" />

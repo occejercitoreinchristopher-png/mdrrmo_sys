@@ -88,8 +88,8 @@ function NavItem({
                     ? 'w-10 h-10 mx-auto justify-center'
                     : 'w-full gap-3 px-3.5 py-2.5',
                 active
-                    ? 'bg-[#F61509] text-white shadow-sm font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white font-medium',
+                    ? 'bg-[#F61509] text-white shadow-md shadow-red-600/30 font-semibold'
+                    : 'text-slate-400 hover:bg-white/[0.06] hover:text-white font-medium',
             )}
         >
             <Icon
@@ -97,7 +97,7 @@ function NavItem({
                     'w-4 h-4 shrink-0 transition-colors',
                     active
                         ? 'text-white'
-                        : 'text-slate-400 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white',
+                        : 'text-slate-400 group-hover:text-white',
                 )}
             />
 
@@ -134,9 +134,9 @@ function NavGroup({
     return (
         <div className={clsx(collapsed ? 'mb-2' : 'mb-4')}>
             {collapsed ? (
-                index > 0 && <div className="w-8 h-px bg-slate-200/80 dark:border-white/10 mx-auto my-2" />
+                index > 0 && <div className="w-8 h-px bg-slate-800 mx-auto my-2" />
             ) : (
-                <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.14em] px-3 mb-1.5">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.14em] px-3 mb-1.5">
                     {group}
                 </p>
             )}
@@ -160,14 +160,18 @@ export default function AdminSidebar({ collapsed, onToggle }: { collapsed: boole
     return (
         <aside
             className={clsx(
-                'h-full flex flex-col bg-white/95 dark:bg-[#080d19]/95 backdrop-blur-2xl border-r border-slate-200/80 dark:border-white/10 transition-all duration-300 ease-in-out relative flex-shrink-0 shadow-[4px_0_24px_-4px_rgba(0,0,0,0.02)] dark:shadow-none z-30',
+                'h-full flex flex-col bg-gradient-to-b from-slate-900 via-[#0d1527] to-slate-900 border-r border-slate-800/80 shadow-2xl transition-all duration-300 ease-in-out relative flex-shrink-0 z-30 overflow-hidden text-white select-none',
                 collapsed ? 'w-[72px]' : 'w-64',
             )}
         >
+            {/* Subtle luxury ambient glows */}
+            <div className="absolute -top-24 -left-24 w-60 h-60 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -right-24 w-60 h-60 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
+
             {/* Header: Brand Seal & Collapse Button */}
             <div
                 className={clsx(
-                    'h-16 flex items-center border-b border-slate-200/80 dark:border-white/10 flex-shrink-0',
+                    'h-16 flex items-center border-b border-slate-800/80 flex-shrink-0 relative z-10',
                     collapsed ? 'justify-center px-2' : 'justify-between px-3.5',
                 )}
             >
@@ -178,7 +182,7 @@ export default function AdminSidebar({ collapsed, onToggle }: { collapsed: boole
                     {!collapsed && (
                         <div className="overflow-hidden">
                             <div className="flex items-center gap-1.5">
-                                <h1 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                                <h1 className="text-sm font-bold text-white tracking-tight truncate">
                                     MDRRMO
                                 </h1>
                                 <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-[#F61509] text-white uppercase tracking-wider shadow-xs">
@@ -187,7 +191,7 @@ export default function AdminSidebar({ collapsed, onToggle }: { collapsed: boole
                             </div>
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold tracking-wider uppercase truncate">
+                                <p className="text-[10px] text-slate-400 font-semibold tracking-wider uppercase truncate">
                                     Executive Admin
                                 </p>
                             </div>
@@ -200,7 +204,7 @@ export default function AdminSidebar({ collapsed, onToggle }: { collapsed: boole
                     <button
                         type="button"
                         onClick={onToggle}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                         title="Collapse sidebar"
                     >
                         <PanelLeftClose className="w-4 h-4" />
@@ -210,11 +214,11 @@ export default function AdminSidebar({ collapsed, onToggle }: { collapsed: boole
 
             {/* Minimize / Expand Toggle Button INSIDE Sidebar Panel when Collapsed */}
             {collapsed && (
-                <div className="py-2.5 px-3 border-b border-slate-100 dark:border-white/5 flex justify-center">
+                <div className="py-2.5 px-3 border-b border-slate-800/80 flex justify-center relative z-10">
                     <button
                         type="button"
                         onClick={onToggle}
-                        className="w-10 h-10 rounded-xl text-slate-600 hover:text-[#F61509] hover:bg-[#F61509]/10 dark:text-slate-300 dark:hover:text-[#F61509] dark:hover:bg-[#F61509]/15 flex items-center justify-center transition-all cursor-pointer group shadow-sm border border-slate-200/60 dark:border-white/10 relative"
+                        className="w-10 h-10 rounded-xl text-slate-400 hover:text-[#F61509] hover:bg-[#F61509]/15 flex items-center justify-center transition-all cursor-pointer group shadow-sm border border-slate-800 relative"
                         title="Expand sidebar"
                     >
                         <PanelLeft className="w-4 h-4 transition-transform group-hover:scale-110" />
@@ -229,7 +233,7 @@ export default function AdminSidebar({ collapsed, onToggle }: { collapsed: boole
             {/* Navigation items */}
             <div
                 className={clsx(
-                    'flex-1 overflow-y-auto space-y-0 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-200 dark:scrollbar-thumb-white/10',
+                    'flex-1 overflow-y-auto space-y-0 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-800 relative z-10',
                     collapsed ? 'px-2 py-4' : 'px-3 py-5',
                 )}
             >

@@ -165,6 +165,7 @@ export default function PatientTable({
         <div className="w-full space-y-4 pb-12">
             {/* 1. Page Header */}
             <PageHeader
+                category="Clinical Care Registry"
                 title="Patient Management"
                 subtitle="Master clinical directory of patient records, identity resolution, and emergency care history."
             />
@@ -177,7 +178,7 @@ export default function PatientTable({
                         <h4 className="font-black text-sm text-slate-900 dark:text-white tracking-tight">
                             Master Patient Directory
                         </h4>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/5 font-mono">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/5 font-mono">
                             <span>Showing {displayedPatients.length} of {summary?.total ?? patients.length}</span>
                         </span>
                     </div>
@@ -185,13 +186,13 @@ export default function PatientTable({
                     <div className="flex items-center flex-wrap gap-2.5 w-full lg:w-auto">
                         {/* Debounced Search */}
                         <div className="relative flex-1 sm:w-72 min-w-[200px]">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none" />
                             <input
                                 type="text"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Search patient, phone, address..."
-                                className="w-full bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 rounded-xl pl-9 pr-9 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-1 focus:ring-blue-500/40 focus:border-blue-500 transition-all shadow-xs"
+                                className="w-full bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 rounded-xl pl-9 pr-9 py-2 text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-500/40 focus:border-blue-500 transition-all shadow-xs"
                             />
                             {search && (
                                 <button
@@ -239,22 +240,22 @@ export default function PatientTable({
                     <table className="w-full text-left text-sm">
                         <thead>
                             <tr className="border-b border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800/60">
-                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 w-20 whitespace-nowrap">
+                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 w-20 whitespace-nowrap">
                                     #
                                 </th>
-                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                     Patient Profile
                                 </th>
-                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                     Contact Number
                                 </th>
-                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                     Home Address
                                 </th>
-                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 text-center whitespace-nowrap">
+                                <th className="px-6 py-4 text-xs uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 text-center whitespace-nowrap">
                                     Care Records
                                 </th>
-                                <th className="px-6 py-4 text-right text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                <th className="px-6 py-4 text-right text-xs uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                     Actions
                                 </th>
                             </tr>
@@ -301,7 +302,7 @@ export default function PatientTable({
                                             className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
                                         >
                                             {/* ID */}
-                                            <td className="px-6 py-4.5 font-mono text-xs text-slate-400 dark:text-slate-500 font-bold">
+                                            <td className="px-6 py-4.5 font-mono text-xs text-slate-700 dark:text-slate-300 font-bold">
                                                 #{patient.id}
                                             </td>
 
@@ -311,7 +312,7 @@ export default function PatientTable({
                                                     <div
                                                         className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 shadow-xs font-bold text-xs ${
                                                             patient.is_unidentified
-                                                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                                                                ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30'
                                                                 : 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 border-slate-200/80 dark:border-white/10'
                                                         }`}
                                                     >
@@ -323,7 +324,7 @@ export default function PatientTable({
                                                                 {fullName}
                                                             </p>
                                                         </div>
-                                                        <p className="text-xs text-slate-500 dark:text-slate-400 capitalize mt-0.5">
+                                                        <p className="text-xs font-medium text-slate-700 dark:text-slate-300 capitalize mt-0.5">
                                                             {patient.gender ? patient.gender : 'Gender unrecorded'}
                                                             {patient.age !== null && patient.age !== undefined
                                                                 ? ` • ${patient.age} yrs`
@@ -334,10 +335,10 @@ export default function PatientTable({
                                             </td>
 
                                             {/* Contact Number */}
-                                            <td className="px-6 py-4.5 text-xs font-mono font-medium">
+                                            <td className="px-6 py-4.5 text-xs font-mono font-semibold">
                                                 {patient.contact_number ? (
                                                     <div className="flex items-center gap-1.5">
-                                                        <span className="text-slate-900 dark:text-slate-200">
+                                                        <span className="text-slate-900 dark:text-slate-100">
                                                             {patient.contact_number}
                                                         </span>
                                                         <button
@@ -345,23 +346,23 @@ export default function PatientTable({
                                                             onClick={(e) =>
                                                                 handleCopyPhone(e, patient.id, patient.contact_number!)
                                                             }
-                                                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                                                            className="p-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                                                             title="Copy phone number"
                                                         >
                                                             {copiedId === patient.id ? (
-                                                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                                             ) : (
                                                                 <Copy className="w-3.5 h-3.5" />
                                                             )}
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <span className="text-slate-400 dark:text-slate-500">—</span>
+                                                    <span className="text-slate-600 dark:text-slate-400">—</span>
                                                 )}
                                             </td>
 
                                             {/* Home Address */}
-                                            <td className="px-6 py-4.5 text-xs text-slate-600 dark:text-slate-300 max-w-sm">
+                                            <td className="px-6 py-4.5 text-xs text-slate-800 dark:text-slate-200 max-w-sm">
                                                 <span className="break-words leading-relaxed block font-medium" title={homeAddress}>
                                                     {homeAddress}
                                                 </span>
@@ -369,7 +370,7 @@ export default function PatientTable({
 
                                             {/* Care Records */}
                                             <td className="px-6 py-4.5 text-center">
-                                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/10">
+                                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/5 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
                                                     {pcrCount} {pcrCount === 1 ? 'PCR' : 'PCRs'}
                                                 </span>
                                             </td>
@@ -385,7 +386,7 @@ export default function PatientTable({
                                                             size="sm"
                                                             variant="secondary"
                                                             onClick={() => setIdentifyingPatient(patient)}
-                                                            className="text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/25 cursor-pointer px-3 py-1.5"
+                                                            className="text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 cursor-pointer px-3 py-1.5"
                                                         >
                                                             <UserCheck className="w-3.5 h-3.5 mr-1" />
                                                             <span>Identify</span>
@@ -395,7 +396,7 @@ export default function PatientTable({
                                                         size="sm"
                                                         variant="ghost"
                                                         onClick={() => router.get(`/dispatcher/patients/${patient.id}`)}
-                                                        className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors px-3 py-1.5"
+                                                        className="text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors px-3 py-1.5"
                                                     >
                                                         <span>Details</span>
                                                         <ChevronRight className="w-3.5 h-3.5" />

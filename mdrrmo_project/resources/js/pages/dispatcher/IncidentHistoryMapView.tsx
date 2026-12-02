@@ -117,6 +117,7 @@ export default function IncidentHistoryMapView({
     return (
         <DispatcherLayout title="Incident History Map">
             <PageHeader
+                category="Geospatial Archive"
                 title="Incident History Map"
                 subtitle="Visual geospatial overview of historical emergency incident locations filtered by Barangay and PCR Chief Complaint."
                 actions={

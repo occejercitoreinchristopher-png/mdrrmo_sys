@@ -88,7 +88,7 @@ export default function IncidentKanbanBoard({
             statusKey: 'pending', 
             accentBg: 'bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/30',
             topBorder: 'border-t-amber-500',
-            badgeClass: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30',
+            badgeClass: 'bg-amber-100 text-amber-950 border border-amber-400 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/30 font-black',
             emptyText: 'No pending incident calls. Incoming stream is clear.',
         },
         { 
@@ -99,8 +99,8 @@ export default function IncidentKanbanBoard({
             accentBg: 'bg-blue-500/10 text-blue-500 dark:text-blue-400 border-blue-500/30',
             topBorder: 'border-t-blue-500',
             badgeClass: counts.verified > 0 
-                ? 'bg-blue-600 text-white font-black shadow-sm ring-2 ring-blue-400/50 animate-pulse'
-                : 'bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/30',
+                ? 'bg-blue-600 text-white font-black shadow-sm ring-2 ring-blue-400/50'
+                : 'bg-blue-100 text-blue-950 border border-blue-400 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/30 font-black',
             emptyText: 'All verified calls dispatched! No pending units needed.',
         },
         { 
@@ -110,7 +110,9 @@ export default function IncidentKanbanBoard({
             statusKey: 'assigned', 
             accentBg: 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 border-indigo-500/30',
             topBorder: 'border-t-indigo-500',
-            badgeClass: 'bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30',
+            badgeClass: counts.assigned > 0
+                ? 'bg-indigo-600 text-white font-black shadow-sm ring-2 ring-indigo-400/50'
+                : 'bg-indigo-100 text-indigo-950 border border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-500/30 font-black',
             emptyText: 'No units currently preparing. Stations ready.',
         },
         { 
@@ -121,8 +123,8 @@ export default function IncidentKanbanBoard({
             accentBg: 'bg-orange-500/10 text-orange-500 dark:text-orange-400 border-orange-500/30',
             topBorder: 'border-t-orange-500',
             badgeClass: counts.responding > 0
-                ? 'bg-orange-600 text-white font-black shadow-sm'
-                : 'bg-orange-500/20 text-orange-700 dark:text-orange-300 border border-orange-500/30',
+                ? 'bg-orange-600 text-white font-black shadow-sm ring-2 ring-orange-400/50'
+                : 'bg-orange-100 text-orange-950 border border-orange-400 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-500/30 font-black',
             emptyText: 'No active dispatches on run right now.',
         },
     ];
@@ -232,17 +234,17 @@ export default function IncidentKanbanBoard({
                             )}
                         >
                             {/* Column Header */}
-                            <div className="p-3.5 bg-white/70 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between">
+                            <div className="p-3.5 bg-white/70 dark:bg-slate-900/80 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
                                 <div>
-                                    <h2 className="font-black text-xs tracking-wider uppercase text-slate-900 dark:text-white">
+                                    <h2 className="font-black text-xs sm:text-sm tracking-wider uppercase text-slate-950 dark:text-white">
                                         {col.title}
                                     </h2>
-                                    <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                                    <div className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold">
                                         {col.subtitle}
                                     </div>
                                 </div>
 
-                                <span className={clsx("px-2 py-0.5 rounded-full text-xs font-mono font-bold", col.badgeClass)}>
+                                <span className={clsx("px-2.5 py-0.5 rounded-full text-xs font-mono font-black shadow-xs", col.badgeClass)}>
                                     {columnIncidents.length}
                                 </span>
                             </div>

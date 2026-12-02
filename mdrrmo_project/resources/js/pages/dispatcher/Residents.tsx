@@ -264,7 +264,7 @@ export default function ResidentsPage({
             <button
                 type="button"
                 onClick={() => handleSort(sortKey)}
-                className="flex items-center gap-1.5 uppercase font-semibold text-[11px] tracking-wider text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors group cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 uppercase font-bold text-[11px] tracking-wider text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors group cursor-pointer whitespace-nowrap"
             >
                 <span className="whitespace-nowrap">{label}</span>
                 {isActive ? (
@@ -274,7 +274,7 @@ export default function ResidentsPage({
                         <ChevronDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                     )
                 ) : (
-                    <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-400 transition-colors shrink-0" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-500 dark:text-slate-500 group-hover:text-slate-800 dark:group-hover:text-slate-300 transition-colors shrink-0" />
                 )}
             </button>
         );
@@ -296,6 +296,7 @@ export default function ResidentsPage({
             <div className="space-y-4 max-w-7xl mx-auto pb-10">
                 {/* 1. Page Header */}
                 <PageHeader
+                    category="Community Registry"
                     title="Resident Directory"
                     subtitle="View registered community residents, demographic data, verified contact information, and reported incident records."
                 />
@@ -335,13 +336,13 @@ export default function ResidentsPage({
                                 <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
                                     {/* Debounced Search Input */}
                                     <div className="relative w-full sm:w-72">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-400 pointer-events-none" />
                                         <input
                                             type="text"
                                             value={search}
                                             onChange={(e) => setSearch(e.target.value)}
                                             placeholder="Search name, email, phone..."
-                                            className="w-full bg-white dark:bg-[#070b14] border border-slate-200/80 dark:border-white/10 rounded-xl pl-9 pr-9 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all shadow-xs"
+                                            className="w-full bg-white dark:bg-[#070b14] border border-slate-200/80 dark:border-white/10 rounded-xl pl-9 pr-9 py-2 text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all shadow-xs"
                                         />
                                         {search && (
                                             <button
@@ -392,7 +393,7 @@ export default function ResidentsPage({
                                             Updating...
                                         </span>
                                     )}
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-mono">
                                         Showing {residentList.length} of {residents?.total ?? residentList.length}
                                     </span>
                                 </div>
@@ -413,7 +414,7 @@ export default function ResidentsPage({
                                         <th className="px-5 py-3.5 whitespace-nowrap">
                                             {renderSortHeader('Phone Number', 'phone_number')}
                                         </th>
-                                        <th className="px-5 py-3.5 text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                        <th className="px-5 py-3.5 text-[11px] uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                             Barangay
                                         </th>
                                         <th className="px-5 py-3.5 whitespace-nowrap">
@@ -425,7 +426,7 @@ export default function ResidentsPage({
                                         <th className="px-5 py-3.5 text-center whitespace-nowrap">
                                             {renderSortHeader('Incidents', 'reported_incidents_count')}
                                         </th>
-                                        <th className="px-5 py-3.5 text-right text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                        <th className="px-5 py-3.5 text-right text-[11px] uppercase tracking-wider font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                             Actions
                                         </th>
                                     </tr>
@@ -504,10 +505,10 @@ export default function ResidentsPage({
                                                                 {initials || 'R'}
                                                             </div>
                                                             <div>
-                                                                <p className="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors capitalize">
+                                                                <p className="font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors capitalize">
                                                                     {formattedName}
                                                                 </p>
-                                                                <p className="text-[11px] text-slate-500 dark:text-slate-400 capitalize">
+                                                                <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300 capitalize">
                                                                     {displayGender ? displayGender : 'Gender not set'}
                                                                     {displayAge !== null ? ` • ${displayAge} yrs` : ''}
                                                                 </p>
@@ -516,17 +517,17 @@ export default function ResidentsPage({
                                                     </td>
 
                                                     {/* Email */}
-                                                    <td className="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-300 font-mono">
+                                                    <td className="px-5 py-3.5 text-xs font-medium text-slate-800 dark:text-slate-200 font-mono">
                                                         <span className="truncate max-w-[200px] block">
                                                             {res.email || '—'}
                                                         </span>
                                                     </td>
 
                                                     {/* Phone Number with subtle Copy */}
-                                                    <td className="px-5 py-3.5 text-xs font-mono">
+                                                    <td className="px-5 py-3.5 text-xs font-mono font-semibold">
                                                         {res.phone_number ? (
                                                             <div className="flex items-center gap-1.5">
-                                                                <span className="text-slate-900 dark:text-slate-200">
+                                                                <span className="text-slate-900 dark:text-slate-100">
                                                                     {res.phone_number}
                                                                 </span>
                                                                 <button
@@ -534,50 +535,50 @@ export default function ResidentsPage({
                                                                     onClick={(e) =>
                                                                         handleCopyText(e, res.id, res.phone_number!)
                                                                     }
-                                                                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                                                                    className="p-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                                                                     title="Copy phone number"
                                                                 >
                                                                     {copiedId === res.id ? (
-                                                                        <Check className="w-3 h-3 text-emerald-500" />
+                                                                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                                                     ) : (
                                                                         <Copy className="w-3 h-3" />
                                                                     )}
                                                                 </button>
                                                             </div>
                                                         ) : (
-                                                            <span className="text-slate-400 dark:text-slate-500">—</span>
+                                                            <span className="text-slate-600 dark:text-slate-400">—</span>
                                                         )}
                                                     </td>
 
                                                     {/* Barangay */}
                                                     <td className="px-5 py-3.5 text-xs">
                                                         {barangayName ? (
-                                                            <span className="font-medium text-slate-900 dark:text-slate-200 capitalize">
+                                                            <span className="font-semibold text-slate-900 dark:text-slate-100 capitalize">
                                                                 Brgy. {toPascalCase(barangayName)}
                                                             </span>
                                                         ) : (
-                                                            <span className="text-slate-400 dark:text-slate-500">
+                                                            <span className="font-medium text-slate-600 dark:text-slate-400">
                                                                 Unassigned
                                                             </span>
                                                         )}
                                                     </td>
 
                                                     {/* Registration Date */}
-                                                    <td className="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400 font-mono">
+                                                    <td className="px-5 py-3.5 text-xs font-medium text-slate-800 dark:text-slate-300 font-mono">
                                                         {formattedDate}
                                                     </td>
 
                                                     {/* Status Badge */}
                                                     <td className="px-5 py-3.5">
-                                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-white/10">
-                                                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+                                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border bg-slate-100 dark:bg-white/5 text-slate-800 dark:text-slate-200 border-slate-200/80 dark:border-white/10">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                                                             <span className="capitalize">{status}</span>
                                                         </div>
                                                     </td>
 
                                                     {/* Reported Incidents */}
                                                     <td className="px-5 py-3.5 text-center">
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/10">
+                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/5 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
                                                             {res.reported_incidents_count}{' '}
                                                             {res.reported_incidents_count === 1 ? 'report' : 'reports'}
                                                         </span>
@@ -592,7 +593,7 @@ export default function ResidentsPage({
                                                                 e.stopPropagation();
                                                                 router.get(`/dispatcher/residents/${res.id}`);
                                                             }}
-                                                            className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                                            className="text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                                                         >
                                                             <span>Details</span>
                                                             <ChevronRight className="w-3.5 h-3.5" />

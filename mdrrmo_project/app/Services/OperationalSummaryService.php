@@ -10,13 +10,12 @@ use App\Models\ResponderProfile;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class OperationalSummaryService
 {
-    protected const CACHE_KEY = 'mdrrmo_operational_ai_summary';
-    protected const CACHE_TTL_SECONDS = 15;
+    protected const CACHE_KEY = 'mdrrmo_operational_ai_summary_v2';
+    protected const STATE_CACHE_KEY = 'mdrrmo_operational_ai_summary_state_v2';
+    protected const CACHE_TTL_SECONDS = 600;
 
     /**
      * Invalidate the cached operational summary whenever new emergencies or fleet events occur.
@@ -31,17 +30,26 @@ class OperationalSummaryService
     }
 
     /**
-     * Get the executive operational summary (cached or freshly generated).
+     * Get the template-based operational summary, reasoning, and conditional insights.
+     * Only updates the synced timestamp and marks changed=true when database metrics actually change.
      */
-    public function getSummary(bool $forceRefresh = false): array
+    public function getSummary(bool $forceRefresh = false, ?string $clientHash = null): array
     {
-        if ($forceRefresh) {
-            Cache::forget(self::CACHE_KEY);
+        if (!$forceRefresh) {
+            $cached = Cache::get(self::CACHE_KEY);
+            if (is_array($cached) && isset($cached['data_hash'], $cached['reasoning'], $cached['insights'])) {
+                $changed = $clientHash !== null ? ($cached['data_hash'] !== $clientHash) : false;
+
+                return array_merge($cached, ['changed' => $changed]);
+            }
         }
 
-        return Cache::remember(self::CACHE_KEY, now()->addSeconds(self::CACHE_TTL_SECONDS), function () {
-            return $this->generateSummary();
-        });
+        $payload = $this->generateSummary();
+        Cache::put(self::CACHE_KEY, $payload, now()->addSeconds(self::CACHE_TTL_SECONDS));
+
+        $changed = $clientHash !== null ? ($payload['data_hash'] !== $clientHash) : true;
+
+        return array_merge($payload, ['changed' => $changed]);
     }
 
     /**
@@ -115,10 +123,21 @@ class OperationalSummaryService
             }
         }
 
-        // Determine top emergency type
+        // Determine top and second emergency types (only categories with recorded cases > 0)
         arsort($officialEmergencyTypes);
-        $topTypeName = key($officialEmergencyTypes);
-        $topTypeCount = current($officialEmergencyTypes);
+        $rankedTypes = [];
+        foreach ($officialEmergencyTypes as $typeName => $count) {
+            if ($count > 0) {
+                $rankedTypes[] = [
+                    'name' => $typeName,
+                    'count' => (int) $count,
+                ];
+            }
+        }
+        $topTypeName = $rankedTypes[0]['name'] ?? null;
+        $topTypeCount = $rankedTypes[0]['count'] ?? 0;
+        $secondTypeName = $rankedTypes[1]['name'] ?? null;
+        $secondTypeCount = $rankedTypes[1]['count'] ?? 0;
 
         // 3. Ambulance Fleet (exclude station walk-in placeholder)
         $fleetQuery = fn () => Ambulance::where('plate_number', '!=', 'WALK-IN')
@@ -154,7 +173,7 @@ class OperationalSummaryService
             ->whereDate('completed_at', today())
             ->count();
 
-        // 6. Top Incident Barangay
+        // 6. Top Incident Barangay (strictly derived from recorded incidents, no fabricated fallback)
         $barangayGroups = [];
         $allIncidents = Incident::with(['resident.residentProfile.barangay', 'locationCode.barangay'])->get();
         foreach ($allIncidents as $inc) {
@@ -165,7 +184,10 @@ class OperationalSummaryService
             $barangayGroups[$b] = ($barangayGroups[$b] ?? 0) + 1;
         }
         arsort($barangayGroups);
-        $topBarangayName = !empty($barangayGroups) ? (string) key($barangayGroups) : 'Barangay Poblacion';
+        $rawTopBarangay = !empty($barangayGroups) ? (string) key($barangayGroups) : null;
+        $topBarangayName = $rawTopBarangay
+            ? trim((string) preg_replace('/^barangay\s+/i', '', $rawTopBarangay))
+            : null;
         $topBarangayCount = !empty($barangayGroups) ? (int) current($barangayGroups) : 0;
 
         return [
@@ -188,6 +210,8 @@ class OperationalSummaryService
             'emergency_types' => $officialEmergencyTypes,
             'top_incident_type' => $topTypeName,
             'top_type_count' => $topTypeCount,
+            'second_incident_type' => $secondTypeName,
+            'second_type_count' => $secondTypeCount,
 
             // Fleet & Dispatch Performance
             'total_ambulances' => $totalAmbulances,
@@ -211,133 +235,201 @@ class OperationalSummaryService
     }
 
     /**
-     * Generate the operational summary using Gemini API, with automatic intelligent fallback.
+     * Generate a strictly template-based operational summary, reasoning breakdown,
+     * and conditional operational insights driven solely by live database values.
+     * Wording remains 100% consistent across refreshes; only database placeholders change.
      */
     protected function generateSummary(): array
     {
         $data = $this->collectOperationalData();
-        $apiKey = config('services.gemini.api_key', env('GEMINI_API_KEY'));
-        $model = config('services.gemini.model', env('GEMINI_MODEL', 'gemini-2.5-flash'));
+        $dataHash = hash('sha256', (string) json_encode($data));
 
-        if (!empty($apiKey)) {
-            try {
-                $summary = $this->callGeminiApi($data, $apiKey, $model);
-                if (!empty($summary)) {
-                    return [
-                        'summary' => $summary,
-                        'updated_at' => Carbon::now()->toIso8601String(),
-                        'updated_at_human' => 'Just now',
-                        'source' => 'gemini_ai',
-                    ];
-                }
-            } catch (\Throwable $e) {
-                Log::warning('Gemini API Operational Summary failed, using intelligent fallback: ' . $e->getMessage());
-            }
+        // Preserve previous synced timestamp if underlying database metrics have not changed
+        $lastState = Cache::get(self::STATE_CACHE_KEY);
+        if (is_array($lastState) && ($lastState['data_hash'] ?? null) === $dataHash && !empty($lastState['updated_at'])) {
+            $updatedAt = (string) $lastState['updated_at'];
+        } else {
+            $updatedAt = Carbon::now()->toIso8601String();
+            Cache::put(self::STATE_CACHE_KEY, [
+                'data_hash' => $dataHash,
+                'updated_at' => $updatedAt,
+            ], now()->addDays(30));
         }
 
-        // Deterministic intelligent fallback incorporating all dashboard analytics
-        $fallbackSummary = $this->generateIntelligentFallback($data);
-
         return [
-            'summary' => $fallbackSummary,
-            'updated_at' => Carbon::now()->toIso8601String(),
-            'updated_at_human' => 'Just now',
-            'source' => 'built_in_ai',
+            'summary' => $this->generateIntelligentFallback($data),
+            'reasoning' => $this->buildOperationalReasoning($data),
+            'insights' => $this->buildOperationalInsights($data),
+            'data_hash' => $dataHash,
+            'updated_at' => $updatedAt,
+            'updated_at_human' => Carbon::parse($updatedAt)->diffForHumans(),
+            'source' => 'template_engine',
         ];
     }
 
     /**
-     * Call Google Gemini API to synthesize the dashboard metrics into an executive summary.
+     * Build the 5 fixed-template AI Operational Reasoning sections with dynamic database values.
      */
-    protected function callGeminiApi(array $d, string $apiKey, string $model): ?string
+    protected function buildOperationalReasoning(array $d): array
     {
-        $typesBreakdown = collect($d['emergency_types'])
-            ->map(fn ($count, $name) => "{$name}: {$count}")
-            ->implode(', ');
+        // 1. Incident Status Analysis
+        $incidentStatusText = "MDRRMO Opol has recorded {$d['total_incidents']} emergency incidents, with {$d['active_incidents']} currently active and {$d['resolved_incidents']} successfully resolved, representing a {$d['resolution_rate']}% resolution rate.";
 
-        $prompt = <<<EOT
-You are an executive operational assistant for the Municipal Disaster Risk Reduction and Management Office (MDRRMO) of Opol, Misamis Oriental, Philippines.
+        // 2. Emergency Classification Analysis
+        if (!empty($d['top_incident_type']) && $d['top_type_count'] > 0) {
+            if (!empty($d['second_incident_type']) && $d['second_type_count'] > 0) {
+                $classificationText = "{$d['top_incident_type']} remains the leading emergency category with {$d['top_type_count']} recorded cases, followed by {$d['second_incident_type']} with {$d['second_type_count']} cases.";
+            } else {
+                $classificationText = "{$d['top_incident_type']} remains the leading emergency category with {$d['top_type_count']} recorded cases, with no secondary emergency category recorded at this time.";
+            }
+        } else {
+            $classificationText = 'No emergency incident classifications have been recorded yet.';
+        }
 
-Synthesize these live operational statistics from the MDRRMO command center dashboard into an authoritative executive operational briefing:
-1. INCIDENT STATUS CARD:
-- Total Reported Incidents: {$d['total_incidents']}
-- Active Cases: {$d['active_incidents']} (Pending Verification: {$d['pending_incidents']}, Verified: {$d['verified_incidents']}, Dispatched: {$d['assigned_incidents']}, On Scene: {$d['responding_incidents']}, Cancelled: {$d['cancelled_incidents']})
-- Cumulative Resolved Cases: {$d['resolved_incidents']} ({$d['resolved_today']} closed today), Resolution Efficiency: {$d['resolution_rate']}%. Monthly Trend: {$d['incidents_trend']}%.
-
-2. EMERGENCY TYPES CARD (Resolved Cases Distribution across the 5 Official MDRRMO Classifications):
-- Breakdown: {$typesBreakdown}
-- Primary Category: {$d['top_incident_type']} ({$d['top_type_count']} resolved cases)
-
-3. INCIDENT DISPATCH & FLEET PERFORMANCE:
-- Dispatches: {$d['active_dispatches']} active missions, {$d['completed_dispatches']} completed dispatches ({$d['completed_dispatches_today']} completed today)
-- Ambulance Units: {$d['available_ambulances']} of {$d['total_ambulances']} available for immediate deployment ({$d['dispatched_ambulances']} committed, {$d['maintenance_ambulances']} in maintenance)
-- Responders: {$d['available_responders']} of {$d['total_responders']} emergency personnel active on duty
-- Geographic Hotspot: Barangay {$d['top_barangay_name']} ({$d['top_barangay_count']} recorded cases)
-
-TASK:
-Produce a cohesive, professional executive operational summary paragraph (strictly 3 to 4 sentences).
-You MUST explicitly cover:
-1. Incident Status breakdown (active incidents, pending, verified, dispatched, on scene, cancelled, and resolution rate).
-2. Emergency Types distribution of resolved incidents (highlighting the leading resolved classifications like Medical, Fire, Weather, Crime, or Search & Rescue).
-3. Dispatch & Fleet Performance (active and completed dispatches, ambulance readiness, responder coverage, and hotspot focus).
-
-CRITICAL FORMATTING CONSTRAINTS:
-1. Provide ONLY ONE SINGLE PARAGRAPH. No multiple paragraphs.
-2. NO bullet points, NO numbered lists, NO markdown bold headings, NO asterisks for styling, NO salutations or sign-offs.
-3. Plain text only.
-4. Use the exact provided numbers without fabricating statistics.
-EOT;
-
-        $response = Http::timeout(10)->post(
-            "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}",
-            [
-                'contents' => [
-                    ['parts' => [['text' => $prompt]]]
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.2,
-                    'maxOutputTokens' => 800,
-                ],
-            ]
+        // 3. Fleet Readiness Analysis
+        $fleetDescription = $this->resolveFleetAvailabilityDescription(
+            (int) $d['available_ambulances'],
+            (int) $d['total_ambulances']
         );
+        $fleetText = "{$d['available_ambulances']} out of {$d['total_ambulances']} ambulance units are currently ready for deployment, indicating {$fleetDescription}.";
 
-        if ($response->successful()) {
-            $json = $response->json();
-            $text = $json['candidates'][0]['content']['parts'][0]['text'] ?? null;
-            if ($text) {
-                return trim(preg_replace('/\s+/', ' ', str_replace(['*', '#', '"'], '', $text)));
-            }
+        // 4. Personnel Availability Analysis
+        $personnelDescription = $this->resolvePersonnelAvailabilityDescription(
+            (int) $d['available_responders'],
+            (int) $d['total_responders']
+        );
+        $personnelText = "{$d['available_responders']} out of {$d['total_responders']} registered emergency responders are currently on active duty, indicating {$personnelDescription}.";
+
+        // 5. Geographical Incident Analysis
+        if (!empty($d['top_barangay_name']) && $d['top_barangay_count'] > 0) {
+            $geographicalText = "Barangay {$d['top_barangay_name']} has recorded the highest number of incidents, with {$d['top_barangay_count']} cases, identifying it as the leading area of recorded emergency activity.";
+        } else {
+            $geographicalText = 'No barangay-level emergency incident activity has been recorded at this time.';
         }
 
-        // Fallback model if standard model is unavailable
-        if ($response->status() === 503 || $response->status() === 404) {
-            $altModel = ($model === 'gemini-2.5-flash') ? 'gemini-1.5-flash' : 'gemini-2.5-flash';
-            $retryResponse = Http::timeout(8)->post(
-                "https://generativelanguage.googleapis.com/v1beta/models/{$altModel}:generateContent?key={$apiKey}",
-                [
-                    'contents' => [
-                        ['parts' => [['text' => $prompt]]]
-                    ],
-                    'generationConfig' => [
-                        'temperature' => 0.2,
-                        'maxOutputTokens' => 500,
-                    ],
-                ]
-            );
-            if ($retryResponse->successful()) {
-                $retryJson = $retryResponse->json();
-                $retryText = $retryJson['candidates'][0]['content']['parts'][0]['text'] ?? null;
-                if ($retryText) {
-                    return trim(preg_replace('/\s+/', ' ', str_replace(['*', '#', '"'], '', $retryText)));
-                }
-            }
-        }
-
-        return null;
+        return [
+            [
+                'key' => 'incident_status',
+                'title' => 'Incident Status Analysis',
+                'statement' => $incidentStatusText,
+            ],
+            [
+                'key' => 'emergency_classification',
+                'title' => 'Emergency Classification Analysis',
+                'statement' => $classificationText,
+            ],
+            [
+                'key' => 'fleet_readiness',
+                'title' => 'Fleet Readiness Analysis',
+                'statement' => $fleetText,
+            ],
+            [
+                'key' => 'personnel_availability',
+                'title' => 'Personnel Availability Analysis',
+                'statement' => $personnelText,
+            ],
+            [
+                'key' => 'geographical_incident',
+                'title' => 'Geographical Incident Analysis',
+                'statement' => $geographicalText,
+            ],
+        ];
     }
 
     /**
-     * Deterministic intelligent operational summary generator (Safe Fallback).
+     * Predefined deterministic descriptions for fleet availability.
+     */
+    protected function resolveFleetAvailabilityDescription(int $available, int $total): string
+    {
+        if ($total <= 0) {
+            return 'no registered ambulance units available in the fleet';
+        }
+        if ($available >= $total) {
+            return 'full fleet availability for immediate deployment';
+        }
+        if ($available <= 0) {
+            return 'zero ambulance availability requiring immediate attention';
+        }
+        if (($available / $total) >= 0.5) {
+            return 'adequate fleet availability for response operations';
+        }
+
+        return 'limited fleet availability';
+    }
+
+    /**
+     * Predefined deterministic descriptions for responder availability.
+     */
+    protected function resolvePersonnelAvailabilityDescription(int $available, int $total): string
+    {
+        if ($total <= 0) {
+            return 'no registered emergency responders on record';
+        }
+        if ($available >= $total) {
+            return 'full personnel availability across duty rosters';
+        }
+        if ($available <= 0) {
+            return 'no responders currently available on active duty';
+        }
+        if (($available / $total) >= 0.5) {
+            return 'adequate personnel availability for response operations';
+        }
+
+        return 'low responder availability';
+    }
+
+    /**
+     * Select predefined operational insights strictly when their database conditions are met.
+     */
+    protected function buildOperationalInsights(array $d): array
+    {
+        $insights = [];
+
+        // Condition 1: When active incidents exist
+        if ((int) $d['active_incidents'] > 0) {
+            $insights[] = [
+                'key' => 'active_incidents',
+                'severity' => 'warning',
+                'statement' => 'Active emergency incidents require continued monitoring and appropriate response coordination.',
+            ];
+        }
+
+        // Condition 2: When ambulance units are unavailable
+        $totalAmbulances = (int) $d['total_ambulances'];
+        $availableAmbulances = (int) $d['available_ambulances'];
+        if ($totalAmbulances === 0 || $availableAmbulances < $totalAmbulances) {
+            $insights[] = [
+                'key' => 'fleet_availability',
+                'severity' => $availableAmbulances === 0 ? 'critical' : 'warning',
+                'statement' => 'Ambulance availability requires attention to maintain operational readiness.',
+            ];
+        }
+
+        // Condition 3: When responder availability is low (< 50% or 0 available)
+        $totalResponders = (int) $d['total_responders'];
+        $availableResponders = (int) $d['available_responders'];
+        if ($totalResponders === 0 || $availableResponders === 0 || ($availableResponders / $totalResponders) < 0.5) {
+            $insights[] = [
+                'key' => 'responder_availability',
+                'severity' => $availableResponders === 0 ? 'critical' : 'warning',
+                'statement' => 'Responder availability should be reviewed to support emergency response operations.',
+            ];
+        }
+
+        // Condition 4: When one barangay has the highest recorded incident count
+        if (!empty($d['top_barangay_name']) && (int) $d['top_barangay_count'] > 0) {
+            $insights[] = [
+                'key' => 'top_barangay',
+                'severity' => 'info',
+                'statement' => 'Prioritize monitoring and preparedness activities in the barangay with the highest recorded incident concentration.',
+            ];
+        }
+
+        return $insights;
+    }
+
+    /**
+     * Deterministic template-based executive operational summary generator.
      * Fully covers Incident Status, Emergency Types, and Dispatch & Fleet Performance.
      */
     protected function generateIntelligentFallback(array $d): string

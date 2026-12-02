@@ -139,10 +139,12 @@ class Incident extends Model
 
         static::saved(function () {
             \App\Services\OperationalSummaryService::invalidateCache();
+            \App\Services\DynamicHeatmapRiskService::invalidateCache();
         });
 
         static::deleted(function () {
             \App\Services\OperationalSummaryService::invalidateCache();
+            \App\Services\DynamicHeatmapRiskService::invalidateCache();
         });
     }
 

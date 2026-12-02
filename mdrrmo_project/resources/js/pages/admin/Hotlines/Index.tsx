@@ -243,27 +243,52 @@ export default function HotlinesIndex({
             <Head title="Emergency Hotlines Directory | Admin" />
 
             <div className="space-y-6">
-                {/* Header */}
-                <PageHeader
-                    title="Emergency Hotlines Directory"
-                    subtitle="Centralized hotline configuration synchronized in real-time across Resident Mobile App and Web Command Center."
-                    actions={
-                        <Button
-                            variant="primary"
-                            onClick={openCreateModal}
-                            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold flex items-center gap-2 shadow-lg shadow-blue-500/25 px-4 py-2.5 rounded-xl"
-                        >
-                            <Plus className="w-4 h-4" />
-                            <span>Add Emergency Hotline</span>
-                        </Button>
-                    }
-                />
+                {/* Command-Center Header Banner */}
+                <div className="rounded-3xl p-6 bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 text-white border border-slate-800/80 shadow-xl relative overflow-hidden">
+                    {/* Decorative glows */}
+                    <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+
+                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-rose-600/20 text-rose-400 border border-rose-500/30">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                                    <span>Emergency Communication Infrastructure</span>
+                                </span>
+                            </div>
+
+                            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                                Emergency Hotlines Directory
+                            </h1>
+
+                            <p className="text-xs sm:text-sm text-slate-300 mt-0.5 max-w-2xl">
+                                Centralized hotline configuration synchronized in real-time across Resident Mobile App and Web Command Center.
+                            </p>
+                        </div>
+
+                        <div className="shrink-0">
+                            <button
+                                type="button"
+                                onClick={openCreateModal}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F61509] hover:bg-[#d91207] text-white font-bold text-xs sm:text-sm shadow-lg shadow-red-600/30 transition-all cursor-pointer active:scale-95 border border-red-400/30"
+                            >
+                                <Plus className="w-4 h-4" />
+                                <span>Add Emergency Hotline</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 {/* Filter and View Switcher Bar */}
-                <Card className="p-4 bg-slate-900/60 dark:bg-slate-900/80 border-slate-800">
-                    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div className="p-4 rounded-3xl bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 border border-slate-800/80 shadow-xl relative overflow-hidden text-white">
+                    <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
+
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 relative z-10">
                         <div className="flex-1 max-w-md">
                             <SearchInput
+                                variant="command-center"
                                 value={search}
                                 onChange={handleSearch}
                                 placeholder="Search agency name, tag, phone number..."
@@ -277,13 +302,13 @@ export default function HotlinesIndex({
                             </div>
                         </div>
                     </div>
-                </Card>
+                </div>
 
                 {/* Hotlines Content: Data Table Layout */}
-                <Card className="border-slate-800 overflow-hidden bg-slate-900/40">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm text-slate-300">
-                            <thead className="text-xs uppercase bg-slate-800/80 text-slate-400 border-b border-slate-800 font-semibold tracking-wider">
+                <div className="rounded-3xl bg-white/95 dark:bg-[#0c1220]/90 backdrop-blur-md border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden relative text-slate-900 dark:text-white transition-all duration-200">
+                    <div className="overflow-x-auto relative z-10">
+                        <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
+                            <thead className="text-[10px] uppercase bg-slate-50/90 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border-b border-slate-200/90 dark:border-white/10 font-bold tracking-wider">
                                 <tr>
                                     <th className="px-6 py-4">#</th>
                                     <th className="px-6 py-4">Agency / Service</th>
@@ -293,13 +318,13 @@ export default function HotlinesIndex({
                                     <th className="px-6 py-4 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-800/70">
+                            <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
                                 {hotlines.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
-                                            <Phone className="w-10 h-10 mx-auto text-slate-600 mb-2 opacity-50" />
-                                            <p className="font-semibold text-slate-400">No emergency hotlines found</p>
-                                            <p className="text-xs text-slate-600 mt-1">Click "Add Emergency Hotline" to create a new directory entry.</p>
+                                            <Phone className="w-10 h-10 mx-auto text-slate-400 dark:text-slate-600 mb-2 opacity-50" />
+                                            <p className="font-semibold text-slate-700 dark:text-slate-400">No emergency hotlines found</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-600 mt-1">Click "Add Emergency Hotline" to create a new directory entry.</p>
                                         </td>
                                     </tr>
                                 ) : (
@@ -310,9 +335,9 @@ export default function HotlinesIndex({
                                         return (
                                             <tr
                                                 key={hotline.id}
-                                                className="hover:bg-slate-800/30 transition-colors duration-150"
+                                                className="hover:bg-slate-50/90 dark:hover:bg-white/[0.04] transition-colors duration-150"
                                             >
-                                                <td className="px-6 py-4 font-mono text-xs text-slate-500 font-bold">
+                                                <td className="px-6 py-4 font-mono text-xs text-slate-700 dark:text-slate-300 font-bold">
                                                     #{hotline.sort_order || idx + 1}
                                                 </td>
 
@@ -329,27 +354,27 @@ export default function HotlinesIndex({
                                                             <IconComp className="w-5 h-5" />
                                                         </div>
                                                         <div>
-                                                            <span className="font-bold text-white text-sm">
+                                                            <span className="font-bold text-slate-900 dark:text-white text-sm">
                                                                 {hotline.name}
                                                             </span>
-                                                            <p className="text-xs text-slate-500 mt-0.5">
+                                                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
                                                                 ID: {hotline.id} • Order: {hotline.sort_order}
                                                             </p>
                                                         </div>
                                                     </div>
                                                 </td>
 
-                                                <td className="px-6 py-4 font-mono font-bold text-white">
+                                                <td className="px-6 py-4 font-mono font-bold text-slate-900 dark:text-white">
                                                     <div className="flex items-center gap-2">
                                                         <span>{hotline.phone_number}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => handleCopyNumber(hotline.id, hotline.phone_number)}
-                                                            className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition"
+                                                            className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                                                             title="Copy number"
                                                         >
                                                             {isCopied ? (
-                                                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                                             ) : (
                                                                 <Copy className="w-3.5 h-3.5" />
                                                             )}
@@ -357,7 +382,7 @@ export default function HotlinesIndex({
                                                     </div>
                                                 </td>
 
-                                                <td className="px-6 py-4 text-xs text-slate-400 max-w-xs truncate">
+                                                <td className="px-6 py-4 text-xs font-medium text-slate-700 dark:text-slate-300 max-w-xs truncate">
                                                     {hotline.description || '—'}
                                                 </td>
 
@@ -365,20 +390,20 @@ export default function HotlinesIndex({
                                                     <button
                                                         type="button"
                                                         onClick={() => handleToggleActive(hotline)}
-                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition ${hotline.is_active
-                                                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
-                                                            : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700/50'
+                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${hotline.is_active
+                                                            ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
+                                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/50'
                                                             }`}
                                                         title="Click to toggle mobile app visibility"
                                                     >
                                                         {hotline.is_active ? (
                                                             <>
-                                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
                                                                 <span>Active (Live)</span>
                                                             </>
                                                         ) : (
                                                             <>
-                                                                <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
                                                                 <span>Inactive</span>
                                                             </>
                                                         )}
@@ -390,7 +415,7 @@ export default function HotlinesIndex({
                                                         <button
                                                             type="button"
                                                             onClick={() => openEditModal(hotline)}
-                                                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700/60"
+                                                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition border border-slate-200 dark:border-slate-700/60 cursor-pointer"
                                                             title="Edit Hotline"
                                                         >
                                                             <Pencil className="w-4 h-4" />
@@ -398,7 +423,7 @@ export default function HotlinesIndex({
                                                         <button
                                                             type="button"
                                                             onClick={() => setDeleteTarget(hotline)}
-                                                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition border border-rose-500/20"
+                                                            className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition border border-rose-200 dark:border-rose-500/20 cursor-pointer"
                                                             title="Delete Hotline"
                                                         >
                                                             <Trash2 className="w-4 h-4" />
@@ -415,7 +440,7 @@ export default function HotlinesIndex({
 
                     {/* Pagination */}
                     {pagination && pagination.lastPage > 1 && (
-                        <div className="p-4 border-t border-slate-800">
+                        <div className="p-4 border-t border-slate-800/80 bg-slate-950/40 relative z-10">
                             <Pagination
                                 currentPage={pagination.currentPage}
                                 lastPage={pagination.lastPage}
@@ -431,7 +456,7 @@ export default function HotlinesIndex({
                             />
                         </div>
                     )}
-                </Card>
+                </div>
             </div>
 
             {/* Modal: Add or Edit Hotline */}

@@ -38,26 +38,26 @@ const roleConfig: Record<string, { label: string; icon: any; style: string; badg
     admin: {
         label: 'Admin',
         icon: Shield,
-        style: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200/80 dark:border-indigo-500/20',
-        badgeDot: 'bg-indigo-500',
+        style: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30',
+        badgeDot: 'bg-indigo-500 dark:bg-indigo-400',
     },
     dispatcher: {
         label: 'Dispatcher',
         icon: Radio,
-        style: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200/80 dark:border-rose-500/20',
-        badgeDot: 'bg-rose-500',
+        style: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
+        badgeDot: 'bg-rose-500 dark:bg-rose-400',
     },
     responder: {
         label: 'Responder',
         icon: Ambulance,
-        style: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200/80 dark:border-sky-500/20',
-        badgeDot: 'bg-sky-500',
+        style: 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30',
+        badgeDot: 'bg-sky-500 dark:bg-sky-400',
     },
     resident: {
         label: 'Resident',
         icon: Users,
-        style: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-500/20',
-        badgeDot: 'bg-emerald-500',
+        style: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
+        badgeDot: 'bg-emerald-500 dark:bg-emerald-400',
     },
 };
 
@@ -138,7 +138,7 @@ export default function UserTable({
         <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02] text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                    <tr className="border-b border-slate-200/90 dark:border-white/10 bg-slate-50/90 dark:bg-slate-950/40 text-[10px] uppercase font-bold text-slate-700 dark:text-slate-300 tracking-wider">
                         <th className="py-3 px-4 whitespace-nowrap">{roleFilter === 'resident' ? 'Resident' : 'Staff Member'}</th>
                         <th className="py-3 px-4 whitespace-nowrap">Contact Phone</th>
                         <th className="py-3 px-4 whitespace-nowrap">Account Role</th>
@@ -155,12 +155,12 @@ export default function UserTable({
                         <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
                     {filtered.map((row) => {
                         const conf = roleConfig[row.role || ''] || {
                             label: row.role || 'User',
                             icon: Users,
-                            style: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-white/10 dark:text-slate-300',
+                            style: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
                             badgeDot: 'bg-slate-400',
                         };
                         const Icon = conf.icon;
@@ -171,13 +171,13 @@ export default function UserTable({
                         return (
                             <tr
                                 key={row.id}
-                                className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors group"
+                                className="hover:bg-slate-50/90 dark:hover:bg-white/[0.04] transition-colors group"
                             >
                                 {/* Staff Member Details */}
                                 <td className="py-3.5 px-4">
                                     <div className="flex items-center gap-3">
                                         <div className="relative">
-                                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-800 dark:to-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm ring-1 ring-slate-900/10 dark:ring-white/20 overflow-hidden">
+                                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm ring-1 ring-slate-200 dark:ring-white/10 overflow-hidden">
                                                 {row.profile_photo_url ? (
                                                     <img
                                                         src={row.profile_photo_url}
@@ -191,7 +191,7 @@ export default function UserTable({
                                             {/* Status Dot */}
                                             <span
                                                 className={clsx(
-                                                    'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-[#0c1220]',
+                                                    'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-900',
                                                     isArchived
                                                         ? 'bg-slate-400'
                                                         : isUserActive
@@ -207,12 +207,12 @@ export default function UserTable({
                                                     {toPascalCase(`${row.first_name} ${row.last_name}`)}
                                                 </span>
                                                 {row.age ? (
-                                                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-mono shrink-0">
+                                                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 font-mono font-semibold shrink-0">
                                                         {row.age} yrs
                                                     </span>
                                                 ) : null}
                                             </div>
-                                            <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                            <div className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">
                                                 <span className="truncate">{row.email}</span>
                                                 <button
                                                     type="button"
@@ -221,7 +221,7 @@ export default function UserTable({
                                                     title="Copy email address"
                                                 >
                                                     {copiedEmail === row.email ? (
-                                                        <Check className="w-3 h-3 text-emerald-500" />
+                                                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                                     ) : (
                                                         <Copy className="w-3 h-3" />
                                                     )}
@@ -233,8 +233,8 @@ export default function UserTable({
 
                                 {/* Contact Phone */}
                                 <td className="py-3.5 px-4 whitespace-nowrap">
-                                    <div className="flex items-center gap-1.5 font-mono text-slate-700 dark:text-slate-300">
-                                        <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                                    <div className="flex items-center gap-1.5 font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                        <Phone className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
                                         <span>{row.phone_number ?? '—'}</span>
                                     </div>
                                 </td>
@@ -264,11 +264,11 @@ export default function UserTable({
                                         {/* Team (Blank if no team) */}
                                         <td className="py-3.5 px-4 whitespace-nowrap">
                                             {row.responder_profile?.is_reliever ? (
-                                                <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider whitespace-nowrap bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 shadow-xs">
+                                                <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider whitespace-nowrap bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 shadow-xs">
                                                     Reliever
                                                 </span>
                                             ) : row.responder_profile?.team ? (
-                                                <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider whitespace-nowrap bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25 shadow-xs">
+                                                <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider whitespace-nowrap bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30 shadow-xs">
                                                     Team {row.responder_profile.team}
                                                 </span>
                                             ) : null}
@@ -297,7 +297,7 @@ export default function UserTable({
                                 <td className="py-3.5 px-4 whitespace-nowrap">
                                     {isArchived ? (
                                         <div className="flex flex-col gap-1 items-start">
-                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20">
+                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                                                 Archived
                                             </span>
@@ -305,8 +305,8 @@ export default function UserTable({
                                                 className={clsx(
                                                     'inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md border whitespace-nowrap',
                                                     daysRemaining <= 3
-                                                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 font-bold'
-                                                        : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 font-medium'
+                                                        ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30 font-bold'
+                                                        : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/20 font-medium'
                                                 )}
                                                 title={`Archived on ${new Date(row.deleted_at!).toLocaleDateString()}. Will be permanently deleted after 15 days.`}
                                             >
@@ -325,14 +325,14 @@ export default function UserTable({
                                             className={clsx(
                                                 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border capitalize',
                                                 isUserActive
-                                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
-                                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25'
+                                                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                                                    : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
                                             )}
                                         >
                                             <span
                                                 className={clsx(
                                                     'w-1.5 h-1.5 rounded-full',
-                                                    isUserActive ? 'bg-emerald-500' : 'bg-rose-500'
+                                                    isUserActive ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-rose-500 dark:bg-rose-400'
                                                 )}
                                             />
                                             {row.status || 'Active'}
@@ -341,7 +341,7 @@ export default function UserTable({
                                 </td>
 
                                 {/* Registration Date */}
-                                <td className="py-3.5 px-4 font-mono text-slate-500 dark:text-slate-400 text-[11px] whitespace-nowrap">
+                                <td className="py-3.5 px-4 font-mono font-medium text-slate-700 dark:text-slate-300 text-[11px] whitespace-nowrap">
                                     {row.created_at
                                         ? new Date(row.created_at).toLocaleDateString('en-PH', {
                                               month: 'short',
@@ -369,7 +369,7 @@ export default function UserTable({
                                                 <button
                                                     type="button"
                                                     onClick={() => onForceDelete?.(row)}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-all cursor-pointer active:scale-95"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 transition-all cursor-pointer active:scale-95"
                                                     title="Permanently delete account now and free email immediately"
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />
@@ -383,10 +383,10 @@ export default function UserTable({
                                                     <button
                                                         type="button"
                                                         onClick={() => onEdit?.(row)}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 transition-all cursor-pointer active:scale-95"
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700/60 transition-all cursor-pointer active:scale-95"
                                                         title="Edit user details"
                                                     >
-                                                        <Pencil className="w-3 h-3 text-slate-500" />
+                                                        <Pencil className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                                                         <span>Edit</span>
                                                     </button>
                                                 )}
@@ -400,7 +400,7 @@ export default function UserTable({
                                                         onResetPassword?.(row);
                                                         setResetCooldowns((prev) => ({ ...prev, [row.id]: 30 }));
                                                     }}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-50 transition-all cursor-pointer active:scale-95"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30 disabled:opacity-50 transition-all cursor-pointer active:scale-95"
                                                     title={
                                                         resetCooldowns[row.id] > 0
                                                             ? `Wait ${resetCooldowns[row.id]}s`

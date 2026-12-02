@@ -73,25 +73,33 @@ export default function DashboardPerformanceChart({ charts = {} }: DashboardPerf
                     },
                 },
             },
-            colors: ['#F61509', '#10b981', '#3b82f6'],
+            colors: ['#E61919', '#10B981', '#2563EB'],
             plotOptions: {
                 bar: {
                     horizontal: false,
-                    borderRadius: 7,
+                    borderRadius: 6,
                     borderRadiusApplication: 'end',
                     columnWidth: '55%',
                     dataLabels: { position: 'top' },
                 },
             },
+            fill: {
+                type: 'solid',
+                opacity: 1,
+            },
             dataLabels: { enabled: false },
-            stroke: { show: true, width: 2, colors: ['transparent'] },
+            stroke: {
+                show: true,
+                width: 1,
+                colors: isDark ? ['#0b1120'] : ['#ffffff'],
+            },
             xaxis: {
                 categories,
                 labels: {
                     style: {
-                        colors: isDark ? '#94a3b8' : '#64748b',
-                        fontSize: '11px',
-                        fontWeight: 600,
+                        colors: isDark ? '#e2e8f0' : '#1e293b',
+                        fontSize: '12px',
+                        fontWeight: 700,
                     },
                 },
                 axisBorder: { show: false },
@@ -104,8 +112,9 @@ export default function DashboardPerformanceChart({ charts = {} }: DashboardPerf
                 labels: {
                     formatter: (val: number) => `${Math.round(val)}`,
                     style: {
-                        colors: isDark ? '#64748b' : '#64748b',
-                        fontSize: '11px',
+                        colors: isDark ? '#cbd5e1' : '#1e293b',
+                        fontSize: '12px',
+                        fontWeight: 700,
                     },
                 },
             },
@@ -139,7 +148,7 @@ export default function DashboardPerformanceChart({ charts = {} }: DashboardPerf
                             setIsChartReady(false);
                             setTimeout(() => setIsChartReady(true), 80);
                         }}
-                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                         title="Replay bar chart animation"
                     >
                         <RotateCcw className="w-3.5 h-3.5" />

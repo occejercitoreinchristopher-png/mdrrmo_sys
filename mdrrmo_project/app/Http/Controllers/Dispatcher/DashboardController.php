@@ -307,13 +307,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * API endpoint to get or refresh the AI-powered operational summary.
+     * API endpoint to get or check the template-based operational summary.
+     * Uses data_hash comparison so it only marks changed=true when database metrics actually change.
      */
     public function operationalAiSummary(\Illuminate\Http\Request $request)
     {
-        $forceRefresh = $request->has('refresh') ? $request->boolean('refresh') : true;
+        $clientHash = $request->query('hash');
         $service = new \App\Services\OperationalSummaryService();
-        $summary = $service->getSummary($forceRefresh);
+        $summary = $service->getSummary(true, is_string($clientHash) ? $clientHash : null);
 
         return response()->json($summary);
     }

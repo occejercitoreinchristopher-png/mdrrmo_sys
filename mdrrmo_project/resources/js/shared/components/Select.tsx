@@ -50,7 +50,7 @@ export default function Select({
                     value={value}
                     onChange={handleChange}
                     className={clsx(
-                        'w-full appearance-none bg-white dark:bg-[#0f172a] border rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white transition-all duration-200 outline-none cursor-pointer shadow-sm dark:shadow-none [color-scheme:light] dark:[color-scheme:dark]',
+                        'w-full appearance-none bg-white dark:bg-[#0f172a] border rounded-xl px-4 py-2.5 text-sm font-medium text-slate-900 dark:text-white transition-all duration-200 outline-none cursor-pointer shadow-sm dark:shadow-none [color-scheme:light] dark:[color-scheme:dark]',
                         'focus:ring-2 focus:ring-blue-500/30 dark:focus:ring-blue-500/20 focus:border-blue-500/60 dark:focus:border-blue-500/50',
                         error ? 'border-red-500/50' : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20',
                         className,
@@ -73,7 +73,7 @@ export default function Select({
                         </option>
                     ))}
                 </select>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 dark:text-slate-400 pointer-events-none" />
             </div>
             {error && <p className="text-xs text-red-500 dark:text-red-400">{error}</p>}
         </div>

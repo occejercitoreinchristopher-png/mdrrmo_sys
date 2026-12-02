@@ -86,6 +86,7 @@ interface IncidentRecord {
     risk_level?: string | null;
     polygon_coordinates?: Array<[number, number]> | null;
     status: string;
+    is_prank?: boolean;
     priority: string;
     address: string;
     purok_or_location?: string;
@@ -96,6 +97,7 @@ interface IncidentRecord {
     longitude: number | null;
     has_coords: boolean;
     created_at: string | null;
+    recorded_at?: string | null;
     formatted_date: string;
     incident_date?: string;
     incident_time?: string;
@@ -167,6 +169,13 @@ interface HotspotRecord {
     incident_type_id?: number | null;
     unique_types?: string[];
     incident_count: number;
+    raw_resolved_count?: number;
+    dynamic_risk_score?: number;
+    count_rank?: number;
+    priority_rank?: number;
+    effective_rank?: number;
+    risk_level?: string;
+    reference_date?: string;
     most_common_type: string;
     classification?: string;
     intensity: 'Critical' | 'High' | 'Moderate';
@@ -233,6 +242,7 @@ interface AccidentHeatmapProps {
     totalIncidentsCount?: number;
     validCoordinatesCount?: number;
     missingCoordinatesCount?: number;
+    referenceDate?: string;
     userRole?: string;
 }
 
@@ -632,6 +642,7 @@ export default function AccidentHeatmapView({
     totalIncidentsCount = 0,
     validCoordinatesCount = 0,
     missingCoordinatesCount = 0,
+    referenceDate,
     userRole = 'dispatcher',
 }: AccidentHeatmapProps) {
     const mapRef = useRef<MapRef>(null);
@@ -648,7 +659,7 @@ export default function AccidentHeatmapView({
     const [selectedMonths, setSelectedMonths] = useState<string[]>(filters.months || []);
     const [selectedBarangays, setSelectedBarangays] = useState<string[]>(filters.barangays || []);
     const [selectedEmergencyTypes, setSelectedEmergencyTypes] = useState<string[]>(filters.emergency_types || []);
-    const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || 'all');
+    const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || 'resolved');
     const [minThreshold, setMinThreshold] = useState<number | string>(filters.min_threshold ?? 1);
     // Configurable Smart Cluster Parameters (Adjustable 20m radius & 30% overlap ratio)
     const [clusterRadiusMeters, setClusterRadiusMeters] = useState<number>(DEFAULT_CLUSTER_CIRCLE_RADIUS_METERS);
@@ -700,7 +711,7 @@ export default function AccidentHeatmapView({
         setSelectedMonths(Array.isArray(filters.months) ? filters.months : []);
         setSelectedBarangays(Array.isArray(filters.barangays) ? filters.barangays : []);
         setSelectedEmergencyTypes(Array.isArray(filters.emergency_types) ? filters.emergency_types : []);
-        setSelectedStatus(filters.status || 'all');
+        setSelectedStatus(filters.status || 'resolved');
         setMinThreshold(filters.min_threshold !== undefined && filters.min_threshold !== null ? filters.min_threshold : 1);
     }, [
         filters.period,
@@ -740,9 +751,11 @@ export default function AccidentHeatmapView({
         riskBadgeBg: string;
         riskTextColor: string;
         incidentCount: number;
+        rawResolvedCount?: number;
+        dynamicRiskScore?: number;
+        effectiveRank?: number;
         dominantType: string;
-        dominantPercentage: number;
-        typeBreakdown: Array<{ type: string; count: number; percentage: number; color: string }>;
+        typeBreakdown: Array<{ type: string; count: number; color: string }>;
         radiusMeters?: number;
         incidents?: IncidentRecord[];
         isPinned?: boolean;
@@ -905,6 +918,7 @@ export default function AccidentHeatmapView({
                     'availableYears',
                     'totalIncidentsCount',
                     'validCoordinatesCount',
+                    'referenceDate',
                 ],
                 data: buildFilterParams(),
             });
@@ -937,6 +951,7 @@ export default function AccidentHeatmapView({
                     'availableYears',
                     'totalIncidentsCount',
                     'validCoordinatesCount',
+                    'referenceDate',
                 ],
                 data: buildFilterParams(),
             });
@@ -1054,7 +1069,7 @@ export default function AccidentHeatmapView({
                 toast.success('Successfully deleted.');
                 // Re-sync with server in background (router.reload automatically preserves state & scroll)
                 router.reload({
-                    only: ['incidents', 'hotspots', 'analytics', 'barangayIncidentCounts'],
+                    only: ['incidents', 'hotspots', 'analytics', 'barangayIncidentCounts', 'referenceDate'],
                 });
             } else {
                 // If deletion failed on server, restore from server props
@@ -1314,32 +1329,133 @@ export default function AccidentHeatmapView({
         return 0;
     };
 
-    // Classify 20-Meter Localized Incident Risk:
-    // - High: 9+ -> Red #EF4444 (or 4+ if specific single type)
-    // - Moderate-High: 5–8 -> Orange #F97316 (or 3 if specific single type)
-    // - Moderate: 3–4 -> Yellow #FACC15 (or 2 if specific single type)
-    // - Low: 1–2 -> Blue #3B82F6 (or 1 if specific single type)
-    // - No Incidents: 0 -> Green #22C55E
-    const classifyClusterRisk = (count: number, isSpecificType: boolean, explicitRiskLevel?: string | null) => {
-        const highMin = isSpecificType ? 4 : 9;
-        const modHighMin = isSpecificType ? 3 : 5;
-        const modMin = isSpecificType ? 2 : 3;
+    // Dynamic Time-Decay Risk Model constants (mirrors backend DynamicHeatmapRiskService)
+    const DECAY_CONSTANT = 0.1155;
+    const DAYS_PER_MONTH = 30;
+    const PRIORITY_RECENCY_MONTHS = 6;
 
-        const countIsRed = count >= highMin;
-        const countIsOrange = !countIsRed && count >= modHighMin;
-        const countIsYellow = !countIsRed && !countIsOrange && count >= modMin;
-        const countIsBlue = !countIsRed && !countIsOrange && !countIsYellow && count > 0;
-        const countRank = countIsRed ? 4 : countIsOrange ? 3 : countIsYellow ? 2 : count > 0 ? 1 : 0;
+    // Resolve reference date based on backend prop or active historical filters
+    const effectiveReferenceDate = useMemo(() => {
+        if (referenceDate) {
+            const parsed = new Date(referenceDate);
+            if (!isNaN(parsed.getTime())) {
+                return parsed;
+            }
+        }
+        const now = new Date();
+        const years = selectedYears.map((y) => parseInt(y, 10)).filter((y) => !isNaN(y) && y >= 2000 && y <= 2100);
+        const months = selectedMonths.map((m) => parseInt(m, 10)).filter((m) => !isNaN(m) && m >= 1 && m <= 12);
 
-        const explicitRank = getRiskScore(explicitRiskLevel);
+        if (years.length > 0 && months.length > 0) {
+            const targetYear = Math.max(...years);
+            const targetMonth = Math.max(...months);
+            const endOfMonth = new Date(targetYear, targetMonth, 0, 23, 59, 59);
+            if (endOfMonth.getTime() < now.getTime()) return endOfMonth;
+            return now;
+        }
+        if (years.length > 0) {
+            const targetYear = Math.max(...years);
+            if (targetYear < now.getFullYear()) {
+                return new Date(targetYear, 11, 31, 23, 59, 59);
+            }
+            return now;
+        }
+        if (months.length > 0) {
+            const targetMonth = Math.max(...months);
+            const endOfMonth = new Date(now.getFullYear(), targetMonth, 0, 23, 59, 59);
+            if (endOfMonth.getTime() < now.getTime()) return endOfMonth;
+            return now;
+        }
+        return now;
+    }, [referenceDate, selectedYears, selectedMonths]);
 
-        const effectiveRank = Math.max(countRank, explicitRank);
+    const isValidGeoCoordinate = (lat: number | null | undefined, lng: number | null | undefined): boolean => {
+        if (lat === null || lat === undefined || lng === null || lng === undefined) return false;
+        const nLat = Number(lat);
+        const nLng = Number(lng);
+        if (isNaN(nLat) || isNaN(nLng)) return false;
+        if (nLat < -90 || nLat > 90 || nLng < -180 || nLng > 180) return false;
+        if (Math.abs(nLat) < 0.000001 && Math.abs(nLng) < 0.000001) return false;
+        return true;
+    };
+
+    const isQualifyingResolvedIncident = (inc: IncidentRecord): boolean => {
+        if (inc.is_manual_pin) return false;
+        if (inc.is_prank) return false;
+        const status = (inc.status || '').toLowerCase().trim();
+        if (status !== 'resolved') return false;
+        if (!isValidGeoCoordinate(inc.latitude, inc.longitude)) return false;
+        if (!(inc.incident_type || '').trim() && !inc.incident_type_id) return false;
+        const rawDate = inc.recorded_at || inc.created_at;
+        if (!rawDate) return false;
+        const parsed = new Date(rawDate);
+        if (isNaN(parsed.getTime())) return false;
+        return true;
+    };
+
+    // Dynamic Time-Decay Risk Scoring for a 20-meter cluster:
+    // - Exponential decay: w_i = exp(-0.1155 * t_i), t_i = max(0, daysElapsed / 30)
+    // - All / Multiple Types: 0 No Incidents | <2.5 Low | 2.5-<4.5 Moderate | 4.5-<8.5 Mod-High | >=8.5 High
+    // - 1 Specific Type:      0 No Incidents | <1.5 Low | 1.5-<2.5 Moderate | 2.5-<3.5 Mod-High | >=3.5 High
+    // - Time-aware Priority Escalation: High (4) / Moderate-High (3) within last 6 months only
+    const evaluateClusterDynamicRisk = (
+        clusterIncidents: IncidentRecord[],
+        isSpecificType: boolean,
+        refDate: Date
+    ) => {
+        let rawResolvedCount = 0;
+        let weightedTotal = 0;
+        let priorityRank = 0;
+
+        for (const inc of clusterIncidents) {
+            if (!isQualifyingResolvedIncident(inc)) continue;
+            const rawDate = inc.recorded_at || inc.created_at;
+            if (!rawDate) continue;
+            const incDate = new Date(rawDate);
+            if (isNaN(incDate.getTime())) continue;
+            if (incDate.getTime() > refDate.getTime()) continue;
+
+            rawResolvedCount++;
+            const daysElapsed = Math.max(0, (refDate.getTime() - incDate.getTime()) / (1000 * 60 * 60 * 24));
+            const ageMonths = Math.max(0, daysElapsed / DAYS_PER_MONTH);
+            weightedTotal += Math.exp(-DECAY_CONSTANT * ageMonths);
+
+            if (ageMonths <= PRIORITY_RECENCY_MONTHS) {
+                const p = (inc.priority || '').toLowerCase().trim();
+                let incPRank = 0;
+                if (p.includes('mod-high') || p.includes('moderate-high') || p.includes('moderate high')) {
+                    incPRank = 3;
+                } else if (p.includes('high') || p.includes('critical')) {
+                    incPRank = 4;
+                }
+                if (incPRank > priorityRank) priorityRank = incPRank;
+            }
+        }
+
+        let countRank = 0;
+        if (rawResolvedCount > 0 && weightedTotal > 0) {
+            if (isSpecificType) {
+                if (weightedTotal >= 3.5) countRank = 4;
+                else if (weightedTotal >= 2.5) countRank = 3;
+                else if (weightedTotal >= 1.5) countRank = 2;
+                else countRank = 1;
+            } else {
+                if (weightedTotal >= 8.5) countRank = 4;
+                else if (weightedTotal >= 4.5) countRank = 3;
+                else if (weightedTotal >= 2.5) countRank = 2;
+                else countRank = 1;
+            }
+        }
+
+        // Pure Dynamic Risk Score classification: risk level and color strictly match the legend score thresholds
+        const effectiveRank = rawResolvedCount === 0 ? 0 : countRank;
+        const dynamicRiskScore = rawResolvedCount === 0 ? 0 : Math.round(weightedTotal * 100) / 100;
 
         const isRed = effectiveRank >= 4;
         const isOrange = effectiveRank === 3;
         const isYellow = effectiveRank === 2;
-        const isBlue = effectiveRank === 1 || (effectiveRank === 0 && count > 0);
-        const isGreen = count === 0;
+        const isBlue = effectiveRank === 1;
+        const isGreen = effectiveRank === 0;
 
         const color = isRed
             ? '#EF4444'
@@ -1350,6 +1466,16 @@ export default function AccidentHeatmapView({
                     : isBlue
                         ? '#3B82F6'
                         : '#22C55E';
+
+        const riskLevel = isRed
+            ? 'High'
+            : isOrange
+                ? 'Moderate-High'
+                : isYellow
+                    ? 'Moderate'
+                    : isBlue
+                        ? 'Low'
+                        : 'No Incidents';
 
         const level = isRed
             ? 'HIGH RISK'
@@ -1369,25 +1495,19 @@ export default function AccidentHeatmapView({
                     ? 'Moderate Risk Area'
                     : isBlue
                         ? 'Low Risk Area'
-                        : 'No Incidents (Monitored Area)';
+                        : 'No Incidents';
 
         const intensity = (isRed ? 'Critical' : isOrange ? 'High' : 'Moderate') as HotspotRecord['intensity'];
         const intensityClass = (isRed ? 'critical' : isOrange ? 'high' : 'moderate') as HotspotRecord['intensity_class'];
-
-        let badgeText = '';
-        if (isRed) {
-            badgeText = count >= highMin ? (isSpecificType ? 'High (4+)' : 'High (9+)') : 'High Risk';
-        } else if (isOrange) {
-            badgeText = count >= modHighMin ? (isSpecificType ? 'Mod-High (3)' : 'Mod-High (5-8)') : 'Mod-High Risk';
-        } else if (isYellow) {
-            badgeText = count >= modMin ? (isSpecificType ? 'Moderate (2)' : 'Moderate (3-4)') : 'Moderate Risk';
-        } else if (isBlue) {
-            badgeText = isSpecificType ? 'Low (1)' : 'Low (1-2)';
-        } else {
-            badgeText = 'No Incidents (0)';
-        }
+        const badgeText = riskLevel;
 
         return {
+            rawResolvedCount,
+            dynamicRiskScore,
+            countRank,
+            priorityRank,
+            effectiveRank,
+            riskLevel,
             isRed,
             isOrange,
             isYellow,
@@ -1399,6 +1519,44 @@ export default function AccidentHeatmapView({
             intensity,
             intensityClass,
             badgeText,
+        };
+    };
+
+    const classifyClusterRisk = (
+        scoreOrCount: number,
+        isSpecificType: boolean,
+        explicitRankOverride?: number | null
+    ) => {
+        const rank =
+            explicitRankOverride !== undefined && explicitRankOverride !== null
+                ? explicitRankOverride
+                : scoreOrCount <= 0
+                    ? 0
+                    : isSpecificType
+                        ? scoreOrCount >= 3.5 ? 4 : scoreOrCount >= 2.5 ? 3 : scoreOrCount >= 1.5 ? 2 : 1
+                        : scoreOrCount >= 8.5 ? 4 : scoreOrCount >= 4.5 ? 3 : scoreOrCount >= 2.5 ? 2 : 1;
+
+        const isRed = rank >= 4;
+        const isOrange = rank === 3;
+        const isYellow = rank === 2;
+        const isBlue = rank === 1;
+        const isGreen = rank === 0;
+
+        const riskLevel = isRed ? 'High' : isOrange ? 'Moderate-High' : isYellow ? 'Moderate' : isBlue ? 'Low' : 'No Incidents';
+
+        return {
+            isRed,
+            isOrange,
+            isYellow,
+            isBlue,
+            isGreen,
+            color: isRed ? '#EF4444' : isOrange ? '#F97316' : isYellow ? '#FACC15' : isBlue ? '#3B82F6' : '#22C55E',
+            riskLevel,
+            level: isRed ? 'HIGH RISK' : isOrange ? 'MODERATE-HIGH RISK' : isYellow ? 'MODERATE RISK' : isBlue ? 'LOW RISK' : 'NO INCIDENTS',
+            classification: isRed ? 'High Risk Area' : isOrange ? 'Moderate-High Risk Area' : isYellow ? 'Moderate Risk Area' : isBlue ? 'Low Risk Area' : 'No Incidents',
+            intensity: (isRed ? 'Critical' : isOrange ? 'High' : 'Moderate') as HotspotRecord['intensity'],
+            intensityClass: (isRed ? 'critical' : isOrange ? 'high' : 'moderate') as HotspotRecord['intensity_class'],
+            badgeText: riskLevel,
         };
     };
 
@@ -1431,52 +1589,51 @@ export default function AccidentHeatmapView({
      */
     const matchesRiskFilter = (
         spotLevel: string,
-        spotCount: number,
+        effectiveRank: number,
         filterVal: number | string,
         isSpecificType: boolean
     ): boolean => {
         const fStr = String(filterVal).toLowerCase().trim();
         if (fStr === '1' || fStr === 'all' || !fStr) {
-            return spotCount >= 1;
+            return true;
         }
 
         if (fStr === 'low') {
-            return spotLevel === 'LOW RISK';
+            return effectiveRank === 1 || spotLevel === 'LOW RISK';
         }
 
         if (fStr === 'moderate_only') {
-            return spotLevel === 'MODERATE RISK';
+            return effectiveRank === 2 || spotLevel === 'MODERATE RISK';
+        }
+
+        if (fStr === 'moderate_plus') {
+            return effectiveRank >= 2;
         }
 
         if (fStr === 'mod_high_only') {
-            return spotLevel === 'MODERATE-HIGH RISK';
+            return effectiveRank === 3 || spotLevel === 'MODERATE-HIGH RISK';
+        }
+
+        if (fStr === 'mod_high_plus') {
+            return effectiveRank >= 3;
         }
 
         if (fStr === 'high' || fStr === 'high_only') {
-            return spotLevel === 'HIGH RISK';
+            return effectiveRank >= 4 || spotLevel === 'HIGH RISK';
         }
 
         const num = Number(filterVal);
         if (!isNaN(num)) {
             if (num >= (isSpecificType ? 4 : 9)) {
-                return spotLevel === 'HIGH RISK' || spotCount >= (isSpecificType ? 4 : 9);
+                return effectiveRank >= 4;
             }
             if (num >= (isSpecificType ? 3 : 5)) {
-                return (
-                    spotLevel === 'HIGH RISK' ||
-                    spotLevel === 'MODERATE-HIGH RISK' ||
-                    spotCount >= (isSpecificType ? 3 : 5)
-                );
+                return effectiveRank >= 3;
             }
             if (num >= (isSpecificType ? 2 : 3)) {
-                return (
-                    spotLevel === 'HIGH RISK' ||
-                    spotLevel === 'MODERATE-HIGH RISK' ||
-                    spotLevel === 'MODERATE RISK' ||
-                    spotCount >= (isSpecificType ? 2 : 3)
-                );
+                return effectiveRank >= 2;
             }
-            return spotCount >= num;
+            return true;
         }
 
         return true;
@@ -1495,9 +1652,15 @@ export default function AccidentHeatmapView({
         const circleRadiusMeters = clusterRadiusMeters;
         const overlapThresholdRatio = clusterOverlapRatio;
 
-        // Get all valid incident coordinates (excluding manual polygons which are drawn separately)
+        // Get all valid qualifying resolved incident coordinates (excluding manual polygons which are drawn separately)
         const valid = activeIncidents
-            .filter((i) => i.has_coords && i.latitude !== null && i.longitude !== null && i.geometry_type !== 'POLYGON')
+            .filter(
+                (i) =>
+                    i.has_coords &&
+                    isValidGeoCoordinate(i.latitude, i.longitude) &&
+                    i.geometry_type !== 'POLYGON' &&
+                    (i.is_manual_pin || isQualifyingResolvedIncident(i))
+            )
             .sort((a, b) => a.id - b.id);
 
         if (valid.length === 0) return [];
@@ -1557,27 +1720,22 @@ export default function AccidentHeatmapView({
                 });
                 const count = sorted.length;
 
-                // Find highest explicit risk level among incidents in this cluster (e.g. from manual pins)
-                let highestManualRisk: string | null = null;
-                let highestManualRank = 0;
-                sorted.forEach((inc) => {
-                    const rLevel = inc.risk_level || (inc.is_manual_pin ? inc.priority : null);
-                    if (rLevel) {
-                        const l = rLevel.toLowerCase().trim();
-                        let r = 0;
-                        if (l.includes('high') && !l.includes('mod')) r = 4;
-                        else if (l.includes('mod-high') || l.includes('moderate-high')) r = 3;
-                        else if (l.includes('mod')) r = 2;
-                        else if (l.includes('low')) r = 1;
-                        if (r > highestManualRank) {
-                            highestManualRank = r;
-                            highestManualRisk = rLevel;
-                        }
-                    }
-                });
-
-                const risk = classifyClusterRisk(count, isSpecificEmergencyType, highestManualRisk);
-                const { color, classification, intensity, intensityClass, badgeText, level } = risk;
+                // Dynamic Time-Decay Risk Scoring strictly from qualifying Resolved incidents in this cluster
+                const risk = evaluateClusterDynamicRisk(sorted, isSpecificEmergencyType, effectiveReferenceDate);
+                const {
+                    rawResolvedCount,
+                    dynamicRiskScore,
+                    countRank,
+                    priorityRank,
+                    effectiveRank,
+                    riskLevel,
+                    color,
+                    classification,
+                    intensity,
+                    intensityClass,
+                    badgeText,
+                    level,
+                } = risk;
 
                 // Centroid coordinates for marker pin placement
                 const totalLat = sorted.reduce((sum, inc) => sum + Number(inc.latitude), 0);
@@ -1648,7 +1806,14 @@ export default function AccidentHeatmapView({
                     incident_type: dominantType,
                     most_common_type: dominantType,
                     unique_types: uniqueTypes,
-                    incident_count: count,
+                    incident_count: rawResolvedCount,
+                    raw_resolved_count: rawResolvedCount,
+                    dynamic_risk_score: dynamicRiskScore,
+                    count_rank: countRank,
+                    priority_rank: priorityRank,
+                    effective_rank: effectiveRank,
+                    risk_level: riskLevel,
+                    reference_date: effectiveReferenceDate.toISOString(),
                     incident_ids: sorted.map((i) => i.id),
                     incidents: sorted,
                     recent_incidents: sorted.slice(0, 5).map((i) => ({
@@ -1659,14 +1824,13 @@ export default function AccidentHeatmapView({
                     })),
                     color,
                     level,
-                    highest_manual_risk: highestManualRisk,
                     risk_record: risk,
                     classification,
                     intensity,
                     intensity_class: intensityClass,
                     badge_text: badgeText,
                     radius_meters: circleRadiusMeters,
-                    meets_threshold: matchesRiskFilter(level, count, minThreshold, isSpecificEmergencyType),
+                    meets_threshold: matchesRiskFilter(level, effectiveRank, minThreshold, isSpecificEmergencyType),
                     union_geometry: unionGeometry,
                     latest_incident_timestamp: sorted[0]?.created_at ? new Date(sorted[0].created_at).getTime() : 0,
                     latest_incident_id: sorted[0]?.id || 0,
@@ -1777,25 +1941,39 @@ export default function AccidentHeatmapView({
         });
 
         return built
-            .filter((spot) => matchesRiskFilter(spot.level || '', spot.incident_count, minThreshold, isSpecificEmergencyType))
+            .filter((spot) =>
+                matchesRiskFilter(
+                    spot.level || '',
+                    spot.effective_rank ?? 0,
+                    minThreshold,
+                    isSpecificEmergencyType
+                )
+            )
             .sort((a, b) => {
-                // 1. Primary Sort: Highest incident count first
-                if (b.incident_count !== a.incident_count) {
-                    return b.incident_count - a.incident_count;
+                // 1. Primary Sort: Effective Risk Rank (High -> Mod-High -> Moderate -> Low -> No Incidents)
+                const rankA = a.effective_rank ?? 0;
+                const rankB = b.effective_rank ?? 0;
+                if (rankB !== rankA) {
+                    return rankB - rankA;
                 }
-                // 2. Secondary Tie-breaker: Highest Risk Level / Severity
-                const scoreA = getRiskScore(a.level || a.intensity);
-                const scoreB = getRiskScore(b.level || b.intensity);
-                if (scoreB !== scoreA) {
+                // 2. Secondary Sort: Higher Dynamic Weighted Risk Score first
+                const scoreA = a.dynamic_risk_score ?? 0;
+                const scoreB = b.dynamic_risk_score ?? 0;
+                if (Math.abs(scoreB - scoreA) > 0.0001) {
                     return scoreB - scoreA;
                 }
-                // 3. Tertiary Tie-breaker: Recency (Most recent incident timestamp first)
+                // 3. Tertiary Tie-breaker: Raw Resolved Incident Count descending
+                const countA = a.raw_resolved_count ?? a.incident_count ?? 0;
+                const countB = b.raw_resolved_count ?? b.incident_count ?? 0;
+                if (countB !== countA) {
+                    return countB - countA;
+                }
+                // 4. Fallback Tie-breaker: Most recent incident timestamp first
                 const timeA = Number((a as any).latest_incident_timestamp) || 0;
                 const timeB = Number((b as any).latest_incident_timestamp) || 0;
                 if (timeB !== timeA) {
                     return timeB - timeA;
                 }
-                // 4. Fallback Tie-breaker: Latest incident ID descending
                 return (Number((b as any).latest_incident_id) || 0) - (Number((a as any).latest_incident_id) || 0);
             })
             .map((spot, idx) => ({ ...spot, rank: idx + 1 }));
@@ -1805,6 +1983,7 @@ export default function AccidentHeatmapView({
         isSpecificEmergencyType,
         clusterRadiusMeters,
         clusterOverlapRatio,
+        effectiveReferenceDate,
     ]);
 
     // Set of manual pin IDs (polygons and points) that are absorbed/superseded by a NEWER manual polygon area of matching emergency type
@@ -2191,7 +2370,6 @@ export default function AccidentHeatmapView({
                     .map(([tName, c]) => ({
                         type: tName,
                         count: c,
-                        percentage: spot.incident_count > 0 ? Math.round((c / spot.incident_count) * 100) : 0,
                         color: getTypeBadgeColor(tName).hex,
                     }))
                     .sort((a, b) => b.count - a.count);
@@ -2219,16 +2397,22 @@ export default function AccidentHeatmapView({
                     // Fallback to unclipped polygon if geometric degenerate
                 }
 
-                const risk = (spot as any).risk_record || classifyClusterRisk(spot.incident_count, isSpecificEmergencyType, (spot as any).highest_manual_risk);
+                const risk =
+                    (spot as any).risk_record ||
+                    classifyClusterRisk(spot.dynamic_risk_score ?? 0, isSpecificEmergencyType, spot.effective_rank);
 
                 return {
                     type: 'Feature' as const,
                     properties: {
                         cluster_key: spot.cluster_key,
                         color: spot.color || risk.color,
-                        risk_level: spot.level || risk.level,
+                        risk_level: spot.risk_level || risk.riskLevel,
+                        risk_level_upper: spot.level || risk.level,
                         risk_color: spot.color || risk.color,
-                        incident_count: spot.incident_count,
+                        incident_count: spot.raw_resolved_count ?? spot.incident_count,
+                        raw_resolved_count: spot.raw_resolved_count ?? spot.incident_count,
+                        dynamic_risk_score: spot.dynamic_risk_score ?? 0,
+                        effective_rank: spot.effective_rank ?? 0,
                         visual_latitude: spot.visual_latitude ?? spot.latitude,
                         visual_longitude: spot.visual_longitude ?? spot.longitude,
                         latitude: spot.latitude,
@@ -2236,13 +2420,12 @@ export default function AccidentHeatmapView({
                         barangay_name: brgyName,
                         location_name: spot.location_name,
                         dominant_type: dominant ? dominant.type : spot.incident_type || 'None',
-                        dominant_percentage: dominant ? dominant.percentage : 100,
                         type_breakdown_json: JSON.stringify(breakdown),
                         radius_meters: spot.radius_meters || 20,
                         classification: spot.classification,
                         is_red: risk.isRed,
-                        is_merged: (spot.incident_count || 1) > 1,
-                        is_zero_incident: false,
+                        is_merged: (spot.raw_resolved_count ?? spot.incident_count ?? 1) > 1,
+                        is_zero_incident: (spot.raw_resolved_count ?? spot.incident_count ?? 0) === 0,
                         is_manual: Boolean(
                             spot.incidents?.some((i: any) => i.is_manual_pin) ||
                             spot.cluster_key?.startsWith('poly_') ||
@@ -2496,7 +2679,6 @@ export default function AccidentHeatmapView({
             .map(([tName, c]) => ({
                 type: tName,
                 count: c,
-                percentage: clusterIncidents.length > 0 ? Math.round((c / clusterIncidents.length) * 100) : 0,
                 color: getTypeBadgeColor(tName).hex,
             }))
             .sort((a, b) => b.count - a.count);
@@ -2506,18 +2688,24 @@ export default function AccidentHeatmapView({
             ? (rawBrgy.toLowerCase().startsWith('brgy') ? rawBrgy : `Brgy. ${rawBrgy}`)
             : 'Barangay Area';
 
+        const resolvedCount = spot.raw_resolved_count ?? spot.incident_count ?? 0;
+        const dynamicScore = spot.dynamic_risk_score ?? 0;
+        const canonicalRiskLevel = spot.risk_level || spot.badge_text || 'No Incidents';
+
         const pinData = {
             barangayName: brgyLabel,
             locationName: spot.location_name || '',
             normName: spot.cluster_key,
-            riskLevel: spot.level || `${spot.intensity || 'LOW'} RISK`,
+            riskLevel: canonicalRiskLevel,
             riskColor: spot.color,
-            riskLabel: `${spot.level || spot.intensity} (${spot.incident_count} records)`,
+            riskLabel: canonicalRiskLevel,
             riskBadgeBg: 'bg-slate-700/60',
             riskTextColor: 'text-white',
-            incidentCount: spot.incident_count,
+            incidentCount: resolvedCount,
+            rawResolvedCount: resolvedCount,
+            dynamicRiskScore: dynamicScore,
+            effectiveRank: spot.effective_rank ?? 0,
             dominantType: spot.most_common_type || spot.incident_type || 'Emergency',
-            dominantPercentage: breakdown[0]?.percentage || 100,
             typeBreakdown: breakdown,
             radiusMeters: spot.radius_meters || 20,
             incidents: clusterIncidents,
@@ -2607,19 +2795,22 @@ export default function AccidentHeatmapView({
         setActiveIncidentIdx(0);
         setCopiedCoord(false);
 
+        const singleRisk = evaluateClusterDynamicRisk([inc], isSpecificEmergencyType, effectiveReferenceDate);
         const pinData = {
             barangayName: inc.barangay || 'Opol Area',
             locationName: inc.area_name || inc.address || inc.purok_or_location || '',
             normName: `inc_${inc.id}`,
-            riskLevel: typeName.toUpperCase(),
-            riskColor: color,
-            riskLabel: `${typeName} (${inc.incident_number || `#INC-${inc.id}`})`,
+            riskLevel: singleRisk.riskLevel,
+            riskColor: singleRisk.color,
+            riskLabel: singleRisk.riskLevel,
             riskBadgeBg: 'bg-slate-700/60',
             riskTextColor: 'text-white',
-            incidentCount: 1,
+            incidentCount: singleRisk.rawResolvedCount,
+            rawResolvedCount: singleRisk.rawResolvedCount,
+            dynamicRiskScore: singleRisk.dynamicRiskScore,
+            effectiveRank: singleRisk.effectiveRank,
             dominantType: typeName,
-            dominantPercentage: 100,
-            typeBreakdown: [{ type: typeName, count: 1, percentage: 100, color: color }],
+            typeBreakdown: [{ type: typeName, count: 1, color: color }],
             radiusMeters: 15,
             incidents: [inc],
             isPinned: true,
@@ -2687,19 +2878,19 @@ export default function AccidentHeatmapView({
                     barangayName: matched.barangay || 'Barangay Area',
                     locationName: matched.area_name || matched.address || 'Prone Area Zone',
                     normName: key,
-                    riskLevel: `${(matched.risk_level || 'MODERATE').toUpperCase()} RISK`,
+                    riskLevel: matched.risk_level || 'Moderate',
                     riskColor: spotColor,
-                    riskLabel: `${matched.risk_level || 'Prone'} Area (${incidentsToShow.length} records)`,
+                    riskLabel: matched.risk_level || 'Moderate',
                     riskBadgeBg: 'bg-slate-700/60',
                     riskTextColor: 'text-white',
-                    incidentCount: incidentsToShow.length,
+                    incidentCount: absorbed.length,
+                    rawResolvedCount: absorbed.length,
+                    dynamicRiskScore: 0,
                     dominantType: matched.incident_type || 'General Emergency',
-                    dominantPercentage: 100,
                     typeBreakdown: [
                         {
                             type: matched.incident_type,
                             count: incidentsToShow.length,
-                            percentage: 100,
                             color: spotColor,
                         },
                     ],
@@ -2736,15 +2927,17 @@ export default function AccidentHeatmapView({
                     barangayName: p.barangay_name || 'Barangay Area',
                     locationName: p.location_name || 'Monitored Coverage Area',
                     normName: key,
-                    riskLevel: 'NO INCIDENTS',
+                    riskLevel: 'No Incidents',
                     riskColor: '#22C55E',
-                    riskLabel: 'No Incidents (0 records)',
+                    riskLabel: 'No Incidents',
                     riskBadgeBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
                     riskTextColor: 'text-emerald-300',
                     incidentCount: 0,
+                    rawResolvedCount: 0,
+                    dynamicRiskScore: 0,
+                    effectiveRank: 0,
                     dominantType: 'Zero Incidents Recorded',
-                    dominantPercentage: 100,
-                    typeBreakdown: [{ type: 'No Incidents', count: 0, percentage: 100, color: '#22C55E' }],
+                    typeBreakdown: [{ type: 'No Incidents', count: 0, color: '#22C55E' }],
                     radiusMeters: Number(p.radius_meters) || 20,
                     incidents: [],
                     isPinned: false,
@@ -2772,7 +2965,7 @@ export default function AccidentHeatmapView({
                 return b.id - a.id;
             });
 
-            let breakdown: Array<{ type: string; count: number; percentage: number; color: string }> = [];
+            let breakdown: Array<{ type: string; count: number; color: string }> = [];
             try {
                 if (p.type_breakdown_json) {
                     breakdown = JSON.parse(p.type_breakdown_json);
@@ -2781,18 +2974,24 @@ export default function AccidentHeatmapView({
                 breakdown = [];
             }
 
+            const resolvedCount = Number(p.raw_resolved_count ?? p.incident_count ?? 0);
+            const dynamicScore = Number(p.dynamic_risk_score ?? matchedSpot?.dynamic_risk_score ?? 0);
+            const riskLevelLabel = p.risk_level || matchedSpot?.risk_level || 'Low';
+
             const data = {
                 barangayName: p.barangay_name || 'Barangay Area',
                 locationName: p.location_name || '',
                 normName: key,
-                riskLevel: p.risk_level || 'LOW RISK',
+                riskLevel: riskLevelLabel,
                 riskColor: p.risk_color || '#3B82F6',
-                riskLabel: `${p.risk_level || 'Risk Area'} (${p.incident_count} records)`,
+                riskLabel: riskLevelLabel,
                 riskBadgeBg: 'bg-slate-700/60',
                 riskTextColor: 'text-white',
-                incidentCount: Number(p.incident_count) || 0,
+                incidentCount: resolvedCount,
+                rawResolvedCount: resolvedCount,
+                dynamicRiskScore: dynamicScore,
+                effectiveRank: Number(p.effective_rank ?? matchedSpot?.effective_rank ?? 0),
                 dominantType: p.dominant_type || 'None',
-                dominantPercentage: Number(p.dominant_percentage) || 0,
                 typeBreakdown: breakdown,
                 radiusMeters: Number(p.radius_meters) || 20,
                 incidents: clusterIncidents,
@@ -2907,19 +3106,19 @@ export default function AccidentHeatmapView({
             barangayName: inc.barangay || 'Barangay Area',
             locationName: inc.area_name || inc.address || 'Prone Area Zone',
             normName: spot.cluster_key,
-            riskLevel: `${(inc.risk_level || 'MODERATE').toUpperCase()} RISK`,
+            riskLevel: inc.risk_level || 'Moderate',
             riskColor: spot.color,
-            riskLabel: `${inc.risk_level || 'Prone'} Area (${incidentsToShow.length} records)`,
+            riskLabel: inc.risk_level || 'Moderate',
             riskBadgeBg: 'bg-slate-700/60',
             riskTextColor: 'text-white',
-            incidentCount: incidentsToShow.length,
+            incidentCount: absorbed.length,
+            rawResolvedCount: absorbed.length,
+            dynamicRiskScore: 0,
             dominantType: inc.incident_type || 'General Emergency',
-            dominantPercentage: 100,
             typeBreakdown: [
                 {
                     type: inc.incident_type,
                     count: incidentsToShow.length,
-                    percentage: 100,
                     color: spot.color,
                 },
             ],
@@ -2957,15 +3156,17 @@ export default function AccidentHeatmapView({
                     barangayName: p.barangay_name || 'Barangay Area',
                     locationName: p.location_name || 'Monitored Coverage Area',
                     normName: key,
-                    riskLevel: 'NO INCIDENTS',
+                    riskLevel: 'No Incidents',
                     riskColor: '#22C55E',
-                    riskLabel: 'No Incidents (0 records)',
+                    riskLabel: 'No Incidents',
                     riskBadgeBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
                     riskTextColor: 'text-emerald-300',
                     incidentCount: 0,
+                    rawResolvedCount: 0,
+                    dynamicRiskScore: 0,
+                    effectiveRank: 0,
                     dominantType: 'Zero Incidents Recorded',
-                    dominantPercentage: 100,
-                    typeBreakdown: [{ type: 'No Incidents', count: 0, percentage: 100, color: '#22C55E' }],
+                    typeBreakdown: [{ type: 'No Incidents', count: 0, color: '#22C55E' }],
                     radiusMeters: Number(p.radius_meters) || 20,
                     incidents: [],
                     isPinned: true,
@@ -2995,7 +3196,7 @@ export default function AccidentHeatmapView({
                 return b.id - a.id;
             });
 
-            let breakdown: Array<{ type: string; count: number; percentage: number; color: string }> = [];
+            let breakdown: Array<{ type: string; count: number; color: string }> = [];
             try {
                 if (p.type_breakdown_json) {
                     breakdown = JSON.parse(p.type_breakdown_json);
@@ -3004,18 +3205,24 @@ export default function AccidentHeatmapView({
                 breakdown = [];
             }
 
+            const resolvedCount = Number(p.raw_resolved_count ?? p.incident_count ?? 0);
+            const dynamicScore = Number(p.dynamic_risk_score ?? matchedSpot?.dynamic_risk_score ?? 0);
+            const riskLevelLabel = p.risk_level || matchedSpot?.risk_level || 'Low';
+
             const data = {
                 barangayName: p.barangay_name || 'Barangay Area',
                 locationName: p.location_name || '',
                 normName: key,
-                riskLevel: p.risk_level || 'LOW RISK',
+                riskLevel: riskLevelLabel,
                 riskColor: p.risk_color || '#3B82F6',
-                riskLabel: `${p.risk_level || 'Risk Area'} (${p.incident_count} records)`,
+                riskLabel: riskLevelLabel,
                 riskBadgeBg: 'bg-slate-700/60',
                 riskTextColor: 'text-white',
-                incidentCount: Number(p.incident_count) || 0,
+                incidentCount: resolvedCount,
+                rawResolvedCount: resolvedCount,
+                dynamicRiskScore: dynamicScore,
+                effectiveRank: Number(p.effective_rank ?? matchedSpot?.effective_rank ?? 0),
                 dominantType: p.dominant_type || 'None',
-                dominantPercentage: Number(p.dominant_percentage) || 0,
                 typeBreakdown: breakdown,
                 radiusMeters: Number(p.radius_meters) || 20,
                 incidents: clusterIncidents,
@@ -3072,10 +3279,11 @@ export default function AccidentHeatmapView({
                     }
                 `}</style>
 
-                {/* NATIVE APP PAGE HEADER (Matches Live Overview & Incident Records) */}
+                {/* NATIVE APP PAGE HEADER (Matches Master Command-Center Banner) */}
                 <PageHeader
+                    category="Geospatial Risk Analytics"
                     title="Incident Heatmap"
-                    subtitle="Accident-prone area heatmap and incident hotspot analytics across Opol barangays."
+                    subtitle="Visualize incident distribution and identify emergency-prone areas across Opol barangays."
                 />
 
                 {/* UNIFIED FILTER TOOLBAR CARD */}
@@ -3098,7 +3306,7 @@ export default function AccidentHeatmapView({
                                     }}
                                     className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${selectedPeriod === preset.id
                                         ? 'bg-[#F61509] text-white font-semibold shadow-sm shadow-[#F61509]/25'
-                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                        : 'text-slate-700 dark:text-slate-300 font-semibold hover:text-slate-950 dark:hover:text-white'
                                         }`}
                                 >
                                     {preset.label}
@@ -3184,28 +3392,28 @@ export default function AccidentHeatmapView({
                                 setMinThreshold(val);
                                 applyFilters({ min_threshold: val });
                             }}
-                            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-rose-500/40 focus:border-rose-500 cursor-pointer"
+                            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-rose-500/40 focus:border-rose-500 cursor-pointer"
                             title="Filter map areas by incident risk level"
                         >
                             {isSpecificEmergencyType ? (
                                 <>
                                     <option value="1">Risk Level: All Areas</option>
-                                    <option value="low">Risk Level: Low Risk Only (1)</option>
-                                    <option value="moderate_only">Risk Level: Moderate Risk (2)</option>
-                                    <option value="2">Risk Level: Moderate &amp; Above (2+)</option>
-                                    <option value="mod_high_only">Risk Level: Mod-High Risk (3)</option>
-                                    <option value="3">Risk Level: Mod-High &amp; Above (3+)</option>
-                                    <option value="4">Risk Level: High Risk Only (4+)</option>
+                                    <option value="low">Risk Level: Low (&lt; 1.5)</option>
+                                    <option value="moderate_only">Risk Level: Moderate (1.5–2.49)</option>
+                                    <option value="moderate_plus">Risk Level: Moderate &amp; Above (1.5+)</option>
+                                    <option value="mod_high_only">Risk Level: Moderate-High (2.5–3.49)</option>
+                                    <option value="mod_high_plus">Risk Level: Mod-High &amp; Above (2.5+)</option>
+                                    <option value="high">Risk Level: High Only (3.5+)</option>
                                 </>
                             ) : (
                                 <>
                                     <option value="1">Risk Level: All Areas</option>
-                                    <option value="low">Risk Level: Low Risk Only (1–2)</option>
-                                    <option value="moderate_only">Risk Level: Moderate Risk (3–4)</option>
-                                    <option value="3">Risk Level: Moderate &amp; Above (3+)</option>
-                                    <option value="mod_high_only">Risk Level: Mod-High Risk (5–8)</option>
-                                    <option value="5">Risk Level: Mod-High &amp; Above (5+)</option>
-                                    <option value="9">Risk Level: High Risk Only (9+)</option>
+                                    <option value="low">Risk Level: Low (&lt; 2.5)</option>
+                                    <option value="moderate_only">Risk Level: Moderate (2.5–4.49)</option>
+                                    <option value="moderate_plus">Risk Level: Moderate &amp; Above (2.5+)</option>
+                                    <option value="mod_high_only">Risk Level: Moderate-High (4.5–8.49)</option>
+                                    <option value="mod_high_plus">Risk Level: Mod-High &amp; Above (4.5+)</option>
+                                    <option value="high">Risk Level: High Only (8.5+)</option>
                                 </>
                             )}
                         </select>
@@ -3549,44 +3757,54 @@ export default function AccidentHeatmapView({
                                                 </span>
                                             </div>
                                         ) : (
-                                            <div className="grid grid-cols-2 gap-1.5 my-2">
-                                                <div
-                                                    className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center cursor-pointer hover:border-blue-400/50 hover:bg-white/[0.08] transition-all"
-                                                    onClick={() => setLegendMode('risk_zones')}
-                                                    title="Switch legend to Risk Levels"
-                                                >
-                                                    <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
-                                                        Risk Level
-                                                    </span>
-                                                    <span
-                                                        className="font-bold text-[10.5px] mt-0.5 leading-snug break-words"
-                                                        style={{
-                                                            color:
-                                                                hoveredBarangay.riskColor !== 'transparent'
-                                                                    ? hoveredBarangay.riskColor
-                                                                    : '#94A3B8',
-                                                        }}
+                                            <div className="space-y-1.5 my-2">
+                                                <div className="grid grid-cols-2 gap-1.5">
+                                                    <div
+                                                        className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center cursor-pointer hover:border-blue-400/50 hover:bg-white/[0.08] transition-all"
+                                                        onClick={() => setLegendMode('risk_zones')}
+                                                        title="Switch legend to Risk Levels"
                                                     >
-                                                        {hoveredBarangay.riskLevel}
-                                                    </span>
-                                                </div>
-                                                <div className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center">
-                                                    <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
-                                                        Total Incidents
-                                                    </span>
-                                                    <div className="flex items-baseline gap-1 mt-0.5">
-                                                        <span className="font-extrabold text-sm text-white">
-                                                            {hoveredBarangay.incidentCount}
+                                                        <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
+                                                            Risk Level
                                                         </span>
-                                                        <span className="text-[9.5px] text-slate-400">
-                                                            {hoveredBarangay.incidentCount === 1 ? 'incident' : 'incidents'}
+                                                        <span
+                                                            className="font-bold text-[11px] mt-0.5 leading-snug break-words"
+                                                            style={{
+                                                                color:
+                                                                    hoveredBarangay.riskColor !== 'transparent'
+                                                                        ? hoveredBarangay.riskColor
+                                                                        : '#94A3B8',
+                                                            }}
+                                                        >
+                                                            {hoveredBarangay.riskLevel}
                                                         </span>
                                                     </div>
+                                                    <div className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center">
+                                                        <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
+                                                            Resolved Incidents
+                                                        </span>
+                                                        <div className="flex items-baseline gap-1 mt-0.5">
+                                                            <span className="font-extrabold text-sm text-white">
+                                                                {hoveredBarangay.rawResolvedCount ?? hoveredBarangay.incidentCount}
+                                                            </span>
+                                                            <span className="text-[9.5px] text-slate-400">
+                                                                {(hoveredBarangay.rawResolvedCount ?? hoveredBarangay.incidentCount) === 1 ? 'case' : 'cases'}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div className="p-2 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2">
+                                                    <span className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
+                                                        Dynamic Risk Score
+                                                    </span>
+                                                    <span className="font-mono font-extrabold text-xs text-white">
+                                                        {Number(hoveredBarangay.dynamicRiskScore ?? 0).toFixed(2)}
+                                                    </span>
                                                 </div>
                                             </div>
                                         )}
 
-                                        {/* Dominant Type or Zero Incident Badge */}
+                                        {/* Zero Incident Badge (never claims area is safe, only notes zero recorded incidents) */}
                                         {hoveredBarangay.incidentCount === 0 &&
                                         !hoveredBarangay.isManual &&
                                         !hoveredBarangay.incidents?.some((i) => i.is_manual_pin) &&
@@ -3595,41 +3813,11 @@ export default function AccidentHeatmapView({
                                                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                                                 <div className="min-w-0">
                                                     <span className="text-[10px] font-bold text-emerald-300 block leading-tight">
-                                                        Zero Incidents
+                                                        No Incidents
                                                     </span>
                                                     <span className="text-[8.5px] text-slate-400 block truncate">
-                                                        Monitored Safe Zone
+                                                        No qualifying resolved incidents recorded
                                                     </span>
-                                                </div>
-                                            </div>
-                                        ) : hoveredBarangay.dominantType && hoveredBarangay.dominantType !== 'None' ? (
-                                            <div
-                                                className="p-2 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2 cursor-pointer hover:border-pink-400/50 hover:bg-white/[0.08] transition-all"
-                                                onClick={() => setLegendMode('emergency_types')}
-                                                title="Switch legend to Emergency Types"
-                                            >
-                                                <div className="flex items-center gap-1.5 min-w-0">
-                                                    <span
-                                                        className="w-2 h-2 rounded-full shrink-0"
-                                                        style={{
-                                                            backgroundColor:
-                                                                hoveredBarangay.typeBreakdown[0]?.color ||
-                                                                hoveredBarangay.riskColor ||
-                                                                '#3B82F6',
-                                                        }}
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <span className="text-[9px] text-slate-400 block leading-none font-medium">
-                                                            {hoveredBarangay.isManual ||
-                                                            hoveredBarangay.incidents?.some((i) => i.is_manual_pin) ||
-                                                            hoveredBarangay.normName?.startsWith('poly_')
-                                                                ? 'Hazard Type'
-                                                                : 'Dominant Type'}
-                                                        </span>
-                                                        <span className="text-[11px] font-bold text-white leading-snug break-words block mt-0.5">
-                                                            {hoveredBarangay.dominantType}
-                                                        </span>
-                                                    </div>
                                                 </div>
                                             </div>
                                         ) : null}
@@ -3637,14 +3825,14 @@ export default function AccidentHeatmapView({
                                 )}
 
                             {/* ON-MAP LEGEND (Bottom Left) - ALWAYS VISIBLE ZOOM IN OR OUT */}
-                                <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#0b1329]/95 border border-slate-200/90 dark:border-white/10 backdrop-blur-md rounded-xl px-3.5 py-2.5 shadow-2xl z-10 w-[240px] select-none pointer-events-auto transition-all">
+                                <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#0b1329]/95 border border-slate-200/90 dark:border-white/10 backdrop-blur-md rounded-xl px-3.5 py-3 shadow-2xl z-10 w-[248px] select-none pointer-events-auto transition-all">
                                     {/* Header with Switcher between Emergency Types and Risk Levels */}
-                                    <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-200 dark:border-white/10">
-                                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/10 p-0.5 rounded-lg">
+                                    <div className="pb-2 mb-2 border-b border-slate-200 dark:border-white/10">
+                                            <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-white/[0.07] p-0.5 rounded-lg w-full">
                                                 <button
                                                     type="button"
                                                     onClick={() => setLegendMode('emergency_types')}
-                                                    className={`px-2 py-0.5 rounded text-[9.5px] font-bold transition-all cursor-pointer ${
+                                                    className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${
                                                         legendMode === 'emergency_types'
                                                             ? 'bg-blue-600 text-white shadow-xs'
                                                             : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -3655,7 +3843,7 @@ export default function AccidentHeatmapView({
                                                 <button
                                                     type="button"
                                                     onClick={() => setLegendMode('risk_zones')}
-                                                    className={`px-2 py-0.5 rounded text-[9.5px] font-bold transition-all cursor-pointer ${
+                                                    className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${
                                                         legendMode === 'risk_zones'
                                                             ? 'bg-blue-600 text-white shadow-xs'
                                                             : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -3706,51 +3894,57 @@ export default function AccidentHeatmapView({
                                             </div>
                                         ) : (
                                             /* TAB 2: RISK CLASSIFICATION */
-                                            <div>
-                                                <div className="grid grid-cols-2 gap-x-3.5 gap-y-1.5 text-[10px]">
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="w-2 h-2 rounded-full bg-[#EF4444] shadow-[0_0_6px_#EF4444] shrink-0" />
-                                                            <span className="text-slate-700 dark:text-slate-200 font-medium">High</span>
+                                            <div className="space-y-1.5">
+                                                <div className="flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold text-slate-400 dark:text-slate-400 pb-0.5">
+                                                    <span>Risk Level</span>
+                                                    <span>Risk Score</span>
+                                                </div>
+                                                <div className="space-y-1.5 text-[11px]">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] shadow-[0_0_6px_#EF4444] shrink-0" />
+                                                            <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">High</span>
                                                         </div>
-                                                        <span className="text-red-500 dark:text-red-400 font-mono font-bold text-[10px]">
-                                                            {isSpecificEmergencyType ? '4+' : '9+'}
+                                                        <span className="px-1.5 py-0.5 rounded bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
+                                                            {isSpecificEmergencyType ? '3.5+' : '8.5+'}
                                                         </span>
                                                     </div>
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="w-2 h-2 rounded-full bg-[#F97316] shadow-[0_0_6px_#F97316] shrink-0" />
-                                                            <span className="text-slate-700 dark:text-slate-200 font-medium">Mod-High</span>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="w-2.5 h-2.5 rounded-full bg-[#F97316] shadow-[0_0_6px_#F97316] shrink-0" />
+                                                            <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">Moderate-High</span>
                                                         </div>
-                                                        <span className="text-orange-500 dark:text-orange-400 font-mono font-bold text-[10px]">
-                                                            {isSpecificEmergencyType ? '3' : '5–8'}
+                                                        <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
+                                                            {isSpecificEmergencyType ? '2.5 – 3.49' : '4.5 – 8.49'}
                                                         </span>
                                                     </div>
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="w-2 h-2 rounded-full bg-[#FACC15] shadow-[0_0_6px_#FACC15] shrink-0" />
-                                                            <span className="text-slate-700 dark:text-slate-200 font-medium">Moderate</span>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="w-2.5 h-2.5 rounded-full bg-[#FACC15] shadow-[0_0_6px_#FACC15] shrink-0" />
+                                                            <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">Moderate</span>
                                                         </div>
-                                                        <span className="text-yellow-600 dark:text-yellow-300 font-mono font-bold text-[10px]">
-                                                            {isSpecificEmergencyType ? '2' : '3–4'}
+                                                        <span className="px-1.5 py-0.5 rounded bg-yellow-500/10 text-yellow-700 dark:text-yellow-300 border border-yellow-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
+                                                            {isSpecificEmergencyType ? '1.5 – 2.49' : '2.5 – 4.49'}
                                                         </span>
                                                     </div>
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="w-2 h-2 rounded-full bg-[#3B82F6] shadow-[0_0_6px_#3B82F6] shrink-0" />
-                                                            <span className="text-slate-700 dark:text-slate-200 font-medium">Low</span>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6] shadow-[0_0_6px_#3B82F6] shrink-0" />
+                                                            <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">Low</span>
                                                         </div>
-                                                        <span className="text-blue-500 dark:text-blue-400 font-mono font-bold text-[10px]">
-                                                            {isSpecificEmergencyType ? '1' : '1–2'}
+                                                        <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
+                                                            {isSpecificEmergencyType ? '< 1.5' : '< 2.5'}
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-200 dark:border-white/10 text-[9.5px] text-slate-500 dark:text-slate-400">
-                                                    <span className="flex items-center gap-1.5">
-                                                        <span className="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_6px_#22C55E] shrink-0" />
-                                                        <span className="text-slate-700 dark:text-slate-200 font-medium">No incidents</span>
+                                                <div className="flex items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-slate-200 dark:border-white/10 text-[11px]">
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E] shadow-[0_0_6px_#22C55E] shrink-0" />
+                                                        <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">No Incidents</span>
+                                                    </div>
+                                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
+                                                        0
                                                     </span>
-                                                    <span className="text-emerald-500 dark:text-emerald-400 font-mono font-bold text-[10px]">0</span>
                                                 </div>
                                             </div>
                                         )}
@@ -3886,6 +4080,16 @@ export default function AccidentHeatmapView({
                                                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug break-words mt-0.5">
                                                     Brgy. {currentInspectedIncident.barangay || activeSelectedHotspot.barangay}
                                                 </p>
+                                                {!activeSelectedHotspot.cluster_key?.startsWith('poly_') && (
+                                                    <div className="flex items-center gap-2 flex-wrap mt-1.5 text-[10px] font-semibold">
+                                                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-200">
+                                                            Resolved: {activeSelectedHotspot.raw_resolved_count ?? activeSelectedHotspot.incident_count ?? 0}
+                                                        </span>
+                                                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-mono">
+                                                            Dynamic Risk Score: {Number(activeSelectedHotspot.dynamic_risk_score ?? 0).toFixed(2)}
+                                                        </span>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             <button
@@ -4500,19 +4704,23 @@ export default function AccidentHeatmapView({
                                                 {activeHotspots.length} Areas
                                             </span>
                                         </div>
-                                        <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-                                            High-frequency incident areas ({
+                                        <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300 leading-snug">
+                                            Ranked by Dynamic Risk Level &amp; Score ({
                                                 String(minThreshold) === '1' || String(minThreshold) === 'all'
                                                     ? 'Showing all risk levels'
                                                     : String(minThreshold) === 'low'
-                                                        ? `Showing Low Risk only (${isSpecificEmergencyType ? '1 incident' : '1–2 incidents'})`
+                                                        ? `Showing Low Risk (${isSpecificEmergencyType ? '< 1.5' : '< 2.5'})`
                                                         : String(minThreshold) === 'moderate_only'
-                                                            ? `Showing Moderate Risk only (${isSpecificEmergencyType ? '2 incidents' : '3–4 incidents'})`
-                                                            : String(minThreshold) === 'mod_high_only'
-                                                                ? `Showing Mod-High Risk only (${isSpecificEmergencyType ? '3 incidents' : '5–8 incidents'})`
-                                                                : String(minThreshold) === '4' || String(minThreshold) === '9' || String(minThreshold) === 'high'
-                                                                    ? `Showing High Risk only (${isSpecificEmergencyType ? '4+' : '9+'} incidents)`
-                                                                    : `Showing ${minThreshold}+ incidents`
+                                                            ? `Showing Moderate Risk (${isSpecificEmergencyType ? '1.5–2.49' : '2.5–4.49'})`
+                                                            : String(minThreshold) === 'moderate_plus'
+                                                                ? `Showing Moderate & Above (${isSpecificEmergencyType ? '1.5+' : '2.5+'})`
+                                                                : String(minThreshold) === 'mod_high_only'
+                                                                    ? `Showing Moderate-High Risk (${isSpecificEmergencyType ? '2.5–3.49' : '4.5–8.49'})`
+                                                                    : String(minThreshold) === 'mod_high_plus'
+                                                                        ? `Showing Mod-High & Above (${isSpecificEmergencyType ? '2.5+' : '4.5+'})`
+                                                                        : String(minThreshold) === '4' || String(minThreshold) === '9' || String(minThreshold) === 'high'
+                                                                            ? `Showing High Risk (${isSpecificEmergencyType ? '3.5+' : '8.5+'})`
+                                                                            : 'Filtered risk tier'
                                             })
                                         </p>
                                     </div>
@@ -4522,13 +4730,24 @@ export default function AccidentHeatmapView({
                                         {activeHotspots.length === 0 ? (
                                             <div className="py-14 px-4 text-center">
                                                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                                                     No incident hotspots recorded for this period.
                                                 </p>
                                             </div>
                                         ) : (
                                             activeHotspots.map((spot, idx) => {
                                                 const isSelected = selectedHotspot?.cluster_key === spot.cluster_key;
+                                                const riskLabel = (spot.risk_level || spot.badge_text || 'No Incidents').toLowerCase();
+                                                const riskBadgeClass =
+                                                    riskLabel.includes('moderate-high') || riskLabel.includes('mod-high')
+                                                        ? 'bg-orange-50 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300 border-orange-300 dark:border-orange-500/40'
+                                                        : riskLabel.includes('high')
+                                                            ? 'bg-red-50 dark:bg-red-500/20 text-red-700 dark:text-red-300 border-red-300 dark:border-red-500/40'
+                                                            : riskLabel.includes('moderate')
+                                                                ? 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
+                                                                : riskLabel.includes('low')
+                                                                    ? 'bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40'
+                                                                    : 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40';
                                                 return (
                                                     <div
                                                         key={spot.cluster_key}
@@ -4541,7 +4760,7 @@ export default function AccidentHeatmapView({
                                                         <div className="flex items-start justify-between gap-2 mb-2">
                                                             <div className="flex items-start gap-2 min-w-0 flex-1">
                                                                 <span
-                                                                    className="w-6 h-6 rounded-lg font-black text-xs flex items-center justify-center text-white shadow-sm shrink-0 mt-0.5"
+                                                                    className="w-6 h-6 rounded-lg font-black text-xs flex items-center justify-center text-white shadow-sm shrink-0 mt-0.5 [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]"
                                                                     style={{ backgroundColor: spot.color }}
                                                                 >
                                                                     #{spot.rank ?? idx + 1}
@@ -4550,26 +4769,16 @@ export default function AccidentHeatmapView({
                                                                     <h3 className="text-xs font-bold text-slate-900 dark:text-white leading-snug break-words" title={spot.location_name}>
                                                                         {spot.location_name}
                                                                     </h3>
-                                                                    <p className="text-[10px] text-rose-600 dark:text-rose-400 font-medium mt-0.5">
+                                                                    <p className="text-[11px] text-rose-700 dark:text-rose-400 font-semibold mt-0.5">
                                                                         Brgy. {spot.barangay}
                                                                     </p>
                                                                 </div>
                                                             </div>
 
                                                             <span
-                                                                className="text-[9px] uppercase font-extrabold px-2 py-0.5 rounded-full border shadow-2xs shrink-0"
-                                                                style={{
-                                                                    backgroundColor: `${spot.color}20`,
-                                                                    borderColor: `${spot.color}55`,
-                                                                    color: spot.color,
-                                                                }}
+                                                                className={`text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full border shadow-2xs shrink-0 ${riskBadgeClass}`}
                                                             >
-                                                                {spot.badge_text ||
-                                                                    classifyClusterRisk(
-                                                                        spot.incident_count,
-                                                                        isSpecificEmergencyType,
-                                                                        (spot as any).highest_manual_risk
-                                                                    ).badgeText}
+                                                                {spot.risk_level || spot.badge_text || 'No Incidents'}
                                                             </span>
                                                         </div>
 
@@ -4579,31 +4788,33 @@ export default function AccidentHeatmapView({
                                                                 spot.cluster_key?.startsWith('poly_') ||
                                                                 (spot as any).is_manual
                                                             );
+                                                            const resolvedCount = spot.raw_resolved_count ?? spot.incident_count ?? 0;
+                                                            const dynamicScore = Number(spot.dynamic_risk_score ?? 0).toFixed(2);
                                                             return (
                                                                 <div className="grid grid-cols-2 gap-2 p-2 rounded-lg bg-white dark:bg-slate-950/60 text-[10px] border border-slate-200/70 dark:border-white/5 mb-2">
                                                                     <div>
-                                                                        <span className="text-slate-500 dark:text-slate-400 block text-[9px]">
-                                                                            {isManualSpot ? 'Area Type' : 'Incident Count'}
+                                                                        <span className="text-slate-700 dark:text-slate-300 font-semibold block text-[10px]">
+                                                                            {isManualSpot ? 'Area Type' : 'Resolved Incidents'}
                                                                         </span>
-                                                                        <span className={`font-extrabold text-xs ${isManualSpot ? 'text-violet-600 dark:text-violet-300' : 'text-amber-600 dark:text-amber-300'}`}>
-                                                                            {isManualSpot ? 'Prone Area' : `${spot.incident_count} Incidents`}
+                                                                        <span className={`font-extrabold text-xs ${isManualSpot ? 'text-violet-700 dark:text-violet-300' : 'text-amber-700 dark:text-amber-300'}`}>
+                                                                            {isManualSpot ? 'Prone Area' : `${resolvedCount} ${resolvedCount === 1 ? 'Case' : 'Cases'}`}
                                                                         </span>
                                                                     </div>
                                                                     <div>
-                                                                        <span className="text-slate-500 dark:text-slate-400 block text-[9px]">
-                                                                            {isManualSpot ? 'Hazard Type' : 'Dominant Type'}
+                                                                        <span className="text-slate-700 dark:text-slate-300 font-semibold block text-[10px]">
+                                                                            {isManualSpot ? 'Hazard Type' : 'Dynamic Risk Score'}
                                                                         </span>
-                                                                        <span className="font-bold text-slate-800 dark:text-slate-200 break-words leading-tight block" title={spot.most_common_type}>
-                                                                            {spot.most_common_type}
+                                                                        <span className="font-mono font-extrabold text-xs text-slate-900 dark:text-white leading-tight block">
+                                                                            {isManualSpot ? spot.most_common_type : dynamicScore}
                                                                         </span>
                                                                     </div>
                                                                 </div>
                                                             );
                                                         })()}
 
-                                                        <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                                                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                                                             <span>Click to zoom &amp; inspect</span>
-                                                            <ChevronRight className="w-3.5 h-3.5 text-rose-500" />
+                                                            <ChevronRight className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                                                         </div>
                                                     </div>
                                                 );
@@ -4782,7 +4993,7 @@ export default function AccidentHeatmapView({
                             ]);
                         }
                         router.reload({
-                            only: ['incidents', 'hotspots', 'analytics', 'barangayIncidentCounts'],
+                            only: ['incidents', 'hotspots', 'analytics', 'barangayIncidentCounts', 'referenceDate'],
                         });
                     }}
                     userRole={userRole}

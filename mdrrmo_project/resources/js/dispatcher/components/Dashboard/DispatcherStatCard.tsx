@@ -90,7 +90,7 @@ export default function DispatcherStatCard({
         crimson: {
             bg: 'from-[#F61509] via-red-500 to-rose-600',
             glow: 'bg-rose-500/20 dark:bg-rose-600/25',
-            ring: 'bg-rose-50 text-[#F61509] border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
+            ring: 'bg-rose-100 text-[#F61509] border border-rose-300 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
             border: 'hover:border-rose-300 dark:hover:border-rose-500/40',
             number: 'text-[#F61509] dark:text-white',
             pill: 'bg-rose-500/10 text-[#F61509] dark:text-rose-300',
@@ -98,24 +98,24 @@ export default function DispatcherStatCard({
         blue: {
             bg: 'from-blue-600 via-blue-500 to-sky-500',
             glow: 'bg-blue-500/20 dark:bg-blue-500/25',
-            ring: 'bg-blue-50 text-blue-600 border border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/25',
+            ring: 'bg-blue-100 text-blue-700 border border-blue-300 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/25',
             border: 'hover:border-blue-300 dark:hover:border-blue-500/40',
-            number: 'text-blue-600 dark:text-white',
+            number: 'text-blue-700 dark:text-blue-400',
             pill: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
         },
         emerald: {
             bg: 'from-emerald-600 via-emerald-500 to-teal-500',
             glow: 'bg-emerald-500/20 dark:bg-emerald-500/25',
-            ring: 'bg-emerald-50 text-emerald-600 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/25',
+            ring: 'bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/25',
             border: 'hover:border-emerald-300 dark:hover:border-emerald-500/40',
-            number: 'text-emerald-600 dark:text-white',
+            number: 'text-emerald-700 dark:text-emerald-400',
             pill: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         },
         // Graceful mappings to preserve 3-color uniformity
         rose: {
             bg: 'from-[#F61509] via-red-500 to-rose-600',
             glow: 'bg-rose-500/20 dark:bg-rose-600/25',
-            ring: 'bg-rose-50 text-[#F61509] border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
+            ring: 'bg-rose-100 text-[#F61509] border border-rose-300 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
             border: 'hover:border-rose-300 dark:hover:border-rose-500/40',
             number: 'text-[#F61509] dark:text-white',
             pill: 'bg-rose-500/10 text-[#F61509] dark:text-rose-300',
@@ -123,15 +123,15 @@ export default function DispatcherStatCard({
         teal: {
             bg: 'from-emerald-600 via-emerald-500 to-teal-500',
             glow: 'bg-emerald-500/20 dark:bg-emerald-500/25',
-            ring: 'bg-emerald-50 text-emerald-600 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/25',
+            ring: 'bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/25',
             border: 'hover:border-emerald-300 dark:hover:border-emerald-500/40',
-            number: 'text-emerald-600 dark:text-white',
+            number: 'text-emerald-700 dark:text-emerald-400',
             pill: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         },
         orange: {
             bg: 'from-[#F61509] via-red-500 to-rose-600',
             glow: 'bg-rose-500/20 dark:bg-rose-600/25',
-            ring: 'bg-rose-50 text-[#F61509] border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
+            ring: 'bg-rose-100 text-[#F61509] border border-rose-300 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
             border: 'hover:border-rose-300 dark:hover:border-rose-500/40',
             number: 'text-[#F61509] dark:text-white',
             pill: 'bg-rose-500/10 text-[#F61509] dark:text-rose-300',
@@ -139,7 +139,7 @@ export default function DispatcherStatCard({
         amber: {
             bg: 'from-[#F61509] via-red-500 to-rose-600',
             glow: 'bg-rose-500/20 dark:bg-rose-600/25',
-            ring: 'bg-rose-50 text-[#F61509] border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
+            ring: 'bg-rose-100 text-[#F61509] border border-rose-300 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25',
             border: 'hover:border-rose-300 dark:hover:border-rose-500/40',
             number: 'text-[#F61509] dark:text-white',
             pill: 'bg-rose-500/10 text-[#F61509] dark:text-rose-300',
@@ -147,9 +147,9 @@ export default function DispatcherStatCard({
         violet: {
             bg: 'from-blue-600 via-blue-500 to-sky-500',
             glow: 'bg-blue-500/20 dark:bg-blue-500/25',
-            ring: 'bg-blue-50 text-blue-600 border border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/25',
+            ring: 'bg-blue-100 text-blue-700 border border-blue-300 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/25',
             border: 'hover:border-blue-300 dark:hover:border-blue-500/40',
-            number: 'text-blue-600 dark:text-white',
+            number: 'text-blue-700 dark:text-blue-400',
             pill: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
         },
     };
@@ -199,19 +199,19 @@ export default function DispatcherStatCard({
                 <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                         <div className="min-h-[2.25rem] flex items-center">
-                            <p className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide leading-tight break-words">
+                            <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider leading-tight break-words">
                                 {title}
                             </p>
                         </div>
                         {loading ? (
                             <div className="h-8 w-20 bg-slate-200 dark:bg-white/10 rounded-lg animate-pulse mt-2" />
                         ) : (
-                            <div className="flex items-baseline gap-1.5 mt-1">
-                                <p className={clsx('text-2xl sm:text-3xl font-bold tabular-nums tracking-tight', c.number)}>
+                            <div className="flex items-baseline gap-2 mt-1.5">
+                                <p className={clsx('text-3xl sm:text-4xl font-black tabular-nums tracking-tight', c.number)}>
                                     {displayValue}
                                 </p>
                                 {valueSuffix && (
-                                    <span className="text-xs font-medium text-slate-400 dark:text-slate-400 whitespace-nowrap">
+                                    <span className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                                         {valueSuffix}
                                     </span>
                                 )}
@@ -239,7 +239,7 @@ export default function DispatcherStatCard({
                 {(subtitle || (trendLabel !== undefined && trend !== null && trend !== undefined)) && (
                     <div className="flex items-center justify-between gap-2 mt-3.5 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
                         {subtitle ? (
-                            <span className="text-xs font-normal text-slate-500 dark:text-slate-400 truncate">
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
                                 {subtitle}
                             </span>
                         ) : (

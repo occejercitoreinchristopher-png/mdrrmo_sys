@@ -35,6 +35,9 @@ export default function AdminAppLayout({ children, title = 'Admin Portal', Sideb
                     description: eventTitle,
                     duration: 4000,
                 });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('mdrrmo-operational-data-changed'));
+                }
                 router.reload();
             };
 

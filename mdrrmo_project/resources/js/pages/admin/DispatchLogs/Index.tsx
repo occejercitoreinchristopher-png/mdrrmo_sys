@@ -26,7 +26,8 @@ import {
     ChevronUp,
     FileSpreadsheet,
     Smartphone,
-    Users
+    Users,
+    CheckCircle2
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { printDispatchLogsSummaryReport, printIncidentDetailReport } from '@/shared/utils/printDispatchReports';
@@ -334,48 +335,59 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
 
             <div className="space-y-6">
 
-                {/* EXECUTIVE COMMAND HEADER */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-white/10">
-                    <div>
-                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold tracking-wider uppercase bg-blue-600/10 text-blue-600 dark:text-blue-400 border border-blue-500/25">
-                                <Shield className="w-3 h-3 text-blue-500" />
-                                Operations Fleet &amp; Incident Audit
-                            </span>
-                        </div>
-                        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-                            <PhoneCall className="w-6 h-6 text-red-500 shrink-0" />
-                            Dispatch Logs &amp; Audit Trail
-                        </h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                            Monitor complete operational incident history, responder team deployments, and chronological audit trail.
-                        </p>
-                    </div>
+                {/* Command-Center Header Banner */}
+                <div className="rounded-3xl p-6 bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 text-white border border-slate-800/80 shadow-xl relative overflow-hidden">
+                    {/* Decorative glows */}
+                    <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
 
-                    {/* Top Action Buttons */}
-                    <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
-                        <button
-                            type="button"
-                            onClick={handleOpenPrintPreview}
-                            disabled={!data?.data || data.data.length === 0 || isPrinting}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
-                        >
-                            {isPrinting ? (
-                                <Loader2 className="w-4 h-4 animate-spin text-white dark:text-slate-900" />
-                            ) : (
-                                <Printer className="w-4 h-4" />
-                            )}
-                            <span>{isPrinting ? 'Preparing Preview...' : 'Print Summary Report'}</span>
-                        </button>
+                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-rose-600/20 text-rose-400 border border-rose-500/30">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                                    <span>Operations Fleet &amp; Incident Audit</span>
+                                </span>
+                            </div>
+
+                            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
+                                <PhoneCall className="w-6 h-6 text-[#F61509] shrink-0" />
+                                <span>Dispatch Logs &amp; Audit Trail</span>
+                            </h1>
+
+                            <p className="text-xs sm:text-sm text-slate-300 mt-0.5 max-w-2xl">
+                                Monitor complete operational incident history, responder team deployments, and chronological audit trail.
+                            </p>
+                        </div>
+
+                        {/* Top Action Buttons */}
+                        <div className="shrink-0">
+                            <button
+                                type="button"
+                                onClick={handleOpenPrintPreview}
+                                disabled={!data?.data || data.data.length === 0 || isPrinting}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F61509] hover:bg-[#d91207] text-white font-bold text-xs sm:text-sm shadow-lg shadow-red-600/30 transition-all cursor-pointer active:scale-95 border border-red-400/30 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {isPrinting ? (
+                                    <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                ) : (
+                                    <Printer className="w-4 h-4" />
+                                )}
+                                <span>{isPrinting ? 'Preparing Preview...' : 'Print Summary Report'}</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
                 {/* UNIFIED COMMAND FILTERS CARD */}
-                <div className="rounded-2xl bg-white/95 dark:bg-[#0c1220]/90 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-sm overflow-hidden transition-all">
+                <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 border border-slate-800/80 shadow-2xl relative overflow-hidden flex flex-col text-white">
+                    {/* Decorative glows */}
+                    <div className="absolute -top-32 -right-32 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute -bottom-32 -left-32 w-80 h-80 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
 
                     {/* 1. Status Filter Segmented Control Tabs */}
-                    <div className="p-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02]">
-                        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+                    <div className="p-3 sm:px-5 sm:py-3.5 border-b border-slate-800/80 bg-slate-950/40 relative z-10">
+                        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-800/70 border border-slate-700/50 overflow-x-auto scrollbar-none py-0.5">
                             {STATUS_TABS.map((tab) => {
                                 const isSelected = status === tab.value;
                                 return (
@@ -384,10 +396,10 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         type="button"
                                         onClick={() => setStatus(tab.value)}
                                         className={clsx(
-                                            'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer select-none',
+                                            'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer select-none',
                                             isSelected
-                                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm scale-100'
-                                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white'
+                                                ? 'bg-[#F61509] text-white shadow-sm shadow-red-600/30'
+                                                : 'text-slate-400 hover:text-white hover:bg-white/5'
                                         )}
                                     >
                                         <span className={clsx('w-2 h-2 rounded-full shrink-0', tab.dotColor)} />
@@ -399,7 +411,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                     </div>
 
                     {/* 2. Main Filters Toolbar (Search + Select Controls) */}
-                    <div className="p-4 sm:p-5 space-y-4">
+                    <div className="p-4 sm:p-5 space-y-4 relative z-10">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
 
                             {/* Search Field (takes 5 columns on desktop) */}
@@ -410,19 +422,19 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                     placeholder="Search reference #, caller, phone, or location..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full pl-10 pr-9 py-2.5 bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all shadow-xs"
+                                    className="w-full pl-10 pr-9 py-2.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/30 transition-all shadow-xs"
                                 />
                                 {searchTerm && (
                                     <button
                                         type="button"
                                         onClick={() => setSearchTerm('')}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                                     >
                                         <X className="w-4 h-4" />
                                     </button>
                                 )}
                                 {isFetching && (
-                                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-500 animate-spin" />
+                                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#F61509] animate-spin" />
                                 )}
                             </div>
 
@@ -431,12 +443,12 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                 <select
                                     value={priority}
                                     onChange={(e) => setPriority(e.target.value)}
-                                    className="w-full px-3 py-2.5 bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all cursor-pointer shadow-xs"
+                                    className="w-full px-3 py-2.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-xs sm:text-sm font-medium text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 transition-all cursor-pointer shadow-xs"
                                 >
-                                    <option value="">All Priorities</option>
-                                    <option value="Critical">🔴 Critical</option>
-                                    <option value="High">🟠 High Priority</option>
-                                    <option value="Moderate">🟡 Moderate</option>
+                                    <option value="" className="bg-slate-900 text-slate-200">All Priorities</option>
+                                    <option value="Critical" className="bg-slate-900 text-slate-200">🔴 Critical</option>
+                                    <option value="High" className="bg-slate-900 text-slate-200">🟠 High Priority</option>
+                                    <option value="Moderate" className="bg-slate-900 text-slate-200">🟡 Moderate</option>
                                 </select>
                             </div>
 
@@ -445,11 +457,11 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                 <select
                                     value={barangay}
                                     onChange={(e) => setBarangay(e.target.value)}
-                                    className="w-full px-3 py-2.5 bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all cursor-pointer shadow-xs"
+                                    className="w-full px-3 py-2.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-xs sm:text-sm font-medium text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 transition-all cursor-pointer shadow-xs"
                                 >
-                                    <option value="">All 14 Barangays</option>
+                                    <option value="" className="bg-slate-900 text-slate-200">All 14 Barangays</option>
                                     {barangays.map((b) => (
-                                        <option key={b} value={b}>
+                                        <option key={b} value={b} className="bg-slate-900 text-slate-200">
                                             Brgy. {b}
                                         </option>
                                     ))}
@@ -468,15 +480,15 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                             setEndDate('');
                                         }
                                     }}
-                                    className="w-full px-3 py-2.5 bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all cursor-pointer shadow-xs"
+                                    className="w-full px-3 py-2.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-xs sm:text-sm font-medium text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 transition-all cursor-pointer shadow-xs"
                                 >
-                                    <option value="">All Time</option>
-                                    <option value="today">Today</option>
-                                    <option value="yesterday">Yesterday</option>
-                                    <option value="this_week">This Week</option>
-                                    <option value="this_month">This Month</option>
-                                    <option value="this_year">This Year</option>
-                                    <option value="custom">📅 Custom Date Range...</option>
+                                    <option value="" className="bg-slate-900 text-slate-200">All Time</option>
+                                    <option value="today" className="bg-slate-900 text-slate-200">Today</option>
+                                    <option value="yesterday" className="bg-slate-900 text-slate-200">Yesterday</option>
+                                    <option value="this_week" className="bg-slate-900 text-slate-200">This Week</option>
+                                    <option value="this_month" className="bg-slate-900 text-slate-200">This Month</option>
+                                    <option value="this_year" className="bg-slate-900 text-slate-200">This Year</option>
+                                    <option value="custom" className="bg-slate-900 text-slate-200">📅 Custom Date Range...</option>
                                 </select>
                             </div>
 
@@ -488,8 +500,8 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                     className={clsx(
                                         'w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer',
                                         showAdvancedFilters || reportSource || hasDispatches || startDate || endDate
-                                            ? 'bg-red-500/10 text-[#F61509] border-red-500/30 dark:bg-red-500/15 dark:text-red-400'
-                                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                                            ? 'bg-red-500/20 text-red-400 border-red-500/30'
+                                            : 'bg-slate-800/60 text-slate-300 border-slate-700/60 hover:text-white hover:bg-slate-700/50'
                                     )}
                                     title="Toggle additional filter options"
                                 >
@@ -507,43 +519,43 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
 
                         {/* 3. Expandable Secondary Filters Strip (Channel, Fleet & Custom Date) */}
                         {(showAdvancedFilters || dateFilter === 'custom' || startDate || endDate || reportSource || hasDispatches) && (
-                            <div className="pt-3 border-t border-slate-100 dark:border-white/5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50/50 dark:bg-white/[0.01] p-3 rounded-xl animate-fadeIn">
+                            <div className="pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-950/40 p-3 rounded-xl animate-fadeIn">
                                 {/* Report Channel */}
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                                         Report Channel
                                     </label>
                                     <select
                                         value={reportSource}
                                         onChange={(e) => setReportSource(e.target.value)}
-                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 cursor-pointer shadow-xs"
+                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 cursor-pointer shadow-xs"
                                     >
-                                        <option value="">All Report Channels</option>
-                                        <option value="mobile_app">Citizen Mobile App</option>
-                                        <option value="phone_call">Phone / SIM Hotline</option>
-                                        <option value="walk_in">Walk-in / Direct</option>
+                                        <option value="" className="bg-slate-900 text-slate-200">All Report Channels</option>
+                                        <option value="mobile_app" className="bg-slate-900 text-slate-200">Citizen Mobile App</option>
+                                        <option value="phone_call" className="bg-slate-900 text-slate-200">Phone / SIM Hotline</option>
+                                        <option value="walk_in" className="bg-slate-900 text-slate-200">Walk-in / Direct</option>
                                     </select>
                                 </div>
 
                                 {/* Fleet Assignment */}
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                                         Fleet Assignment
                                     </label>
                                     <select
                                         value={hasDispatches}
                                         onChange={(e) => setHasDispatches(e.target.value)}
-                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 cursor-pointer shadow-xs"
+                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 cursor-pointer shadow-xs"
                                     >
-                                        <option value="">All Fleet Dispatches</option>
-                                        <option value="yes">With Assigned Ambulance</option>
-                                        <option value="no">No Dispatches Yet</option>
+                                        <option value="" className="bg-slate-900 text-slate-200">All Fleet Dispatches</option>
+                                        <option value="yes" className="bg-slate-900 text-slate-200">With Assigned Ambulance</option>
+                                        <option value="no" className="bg-slate-900 text-slate-200">No Dispatches Yet</option>
                                     </select>
                                 </div>
 
                                 {/* Custom Start Date */}
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                                         From (Start Date)
                                     </label>
                                     <input
@@ -554,13 +566,13 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                             setStartDate(e.target.value);
                                             setDateFilter('custom');
                                         }}
-                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 shadow-xs"
+                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 shadow-xs"
                                     />
                                 </div>
 
                                 {/* Custom End Date */}
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                                         To (End Date)
                                     </label>
                                     <input
@@ -571,25 +583,25 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                             setEndDate(e.target.value);
                                             setDateFilter('custom');
                                         }}
-                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 shadow-xs"
+                                        className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 shadow-xs"
                                     />
                                 </div>
                             </div>
                         )}
 
                         {/* 4. Active Filter Chips & Counter Strip */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-white/5 text-xs text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-xs text-slate-400">
                             <div className="flex flex-wrap items-center gap-1.5">
                                 <span>
-                                    Showing <strong className="text-slate-900 dark:text-white font-semibold">{data?.data?.length || 0}</strong> of <strong className="text-slate-900 dark:text-white font-semibold">{data?.total || 0}</strong> records
+                                    Showing <strong className="text-white font-semibold">{data?.data?.length || 0}</strong> of <strong className="text-white font-semibold">{data?.total || 0}</strong> records
                                 </span>
 
                                 {activeFiltersCount > 0 && (
                                     <>
-                                        <span className="text-slate-300 dark:text-slate-600">|</span>
+                                        <span className="text-slate-600">|</span>
 
                                         {status && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-red-500/10 text-[#F61509] dark:bg-red-500/20 dark:text-red-400 border border-red-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-red-500/20 text-red-400 border border-red-500/30">
                                                 <span>Status: <strong className="capitalize">{status}</strong></span>
                                                 <button type="button" onClick={() => setStatus('')} className="hover:opacity-75 cursor-pointer">
                                                     <X className="w-3 h-3" />
@@ -598,7 +610,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         )}
 
                                         {priority && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 border border-amber-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">
                                                 <span>Priority: <strong>{priority}</strong></span>
                                                 <button type="button" onClick={() => setPriority('')} className="hover:opacity-75 cursor-pointer">
                                                     <X className="w-3 h-3" />
@@ -607,7 +619,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         )}
 
                                         {barangay && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-rose-500/10 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/30">
                                                 <MapPin className="w-3 h-3" />
                                                 <span>Brgy: <strong>{barangay}</strong></span>
                                                 <button type="button" onClick={() => setBarangay('')} className="hover:opacity-75 cursor-pointer">
@@ -617,7 +629,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         )}
 
                                         {dateFilter && dateFilter !== 'custom' && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                                                 <Calendar className="w-3 h-3" />
                                                 <span className="capitalize">Range: <strong>{dateFilter.replace('_', ' ')}</strong></span>
                                                 <button type="button" onClick={() => setDateFilter('')} className="hover:opacity-75 cursor-pointer">
@@ -627,7 +639,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         )}
 
                                         {(startDate || endDate) && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                                                 <Calendar className="w-3 h-3" />
                                                 <span>Dates: <strong>{startDate || 'Any'} ~ {endDate || 'Now'}</strong></span>
                                                 <button type="button" onClick={() => { setStartDate(''); setEndDate(''); if (dateFilter === 'custom') setDateFilter(''); }} className="hover:opacity-75 cursor-pointer">
@@ -637,7 +649,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         )}
 
                                         {reportSource && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-indigo-500/10 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-400 border border-indigo-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
                                                 <span>Source: <strong className="capitalize">{reportSource.replace('_', ' ')}</strong></span>
                                                 <button type="button" onClick={() => setReportSource('')} className="hover:opacity-75 cursor-pointer">
                                                     <X className="w-3 h-3" />
@@ -646,7 +658,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         )}
 
                                         {hasDispatches && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-blue-500/10 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400 border border-blue-500/25">
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
                                                 <Truck className="w-3 h-3" />
                                                 <span>Fleet: <strong>{hasDispatches === 'yes' ? 'Dispatched' : 'None'}</strong></span>
                                                 <button type="button" onClick={() => setHasDispatches('')} className="hover:opacity-75 cursor-pointer">
@@ -662,7 +674,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                 <button
                                     type="button"
                                     onClick={clearAllFilters}
-                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#F61509] hover:text-red-700 dark:hover:text-red-400 transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-400 hover:text-red-300 transition-colors cursor-pointer"
                                 >
                                     <RotateCcw className="w-3 h-3" />
                                     <span>Reset All Filters</span>
@@ -673,34 +685,35 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                 </div>
 
                 {/* FULL-WIDTH DATA TABLE CARD */}
-                <div className="bg-white dark:bg-slate-900/60 backdrop-blur-xl rounded-2xl shadow-sm border border-slate-200/80 dark:border-white/10 overflow-hidden relative">
-
+                <div className="rounded-3xl bg-white/95 dark:bg-[#0c1220]/90 backdrop-blur-md border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden relative text-slate-900 dark:text-white transition-all duration-200">
                     {isLoading && (
-                        <div className="absolute inset-0 z-10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm flex items-center justify-center">
+                        <div className="absolute inset-0 z-20 bg-white/70 dark:bg-slate-950/60 backdrop-blur-sm flex items-center justify-center">
                             <Loader2 className="w-8 h-8 text-[#F61509] animate-spin" />
                         </div>
                     )}
 
-                    <div className="overflow-x-auto min-h-[440px]">
+                    <div className="overflow-x-auto min-h-[440px] relative z-10">
                         <table className="w-full text-sm text-left border-collapse">
-                            <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-white/10">
+                            <thead className="text-[10px] uppercase font-bold text-slate-700 dark:text-slate-300 tracking-wider bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-200/90 dark:border-white/10">
                                 <tr>
-                                    <th className="px-4 py-3.5 font-semibold">Incident</th>
-                                    <th className="px-4 py-3.5 font-semibold">Emergency Type</th>
-                                    <th className="px-4 py-3.5 font-semibold">Date Reported</th>
-                                    <th className="px-4 py-3.5 font-semibold">Caller</th>
-                                    <th className="px-4 py-3.5 font-semibold">Status</th>
-                                    <th className="px-4 py-3.5 font-semibold">Priority</th>
-                                    <th className="px-4 py-3.5 font-semibold">Dispatcher</th>
-                                    <th className="px-4 py-3.5 font-semibold">Resources</th>
-                                    <th className="px-4 py-3.5 font-semibold">Last Action</th>
-                                    <th className="px-4 py-3.5 font-semibold text-right">Actions</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Incident ID</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Emergency Type</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Barangay</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Date Reported</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Caller</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Status</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Priority</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Dispatcher</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Verified Time</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Resources</th>
+                                    <th className="px-4 py-3.5 font-bold whitespace-nowrap">Last Action</th>
+                                    <th className="px-4 py-3.5 font-bold text-right whitespace-nowrap">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                            <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
                                 {isError && (
                                     <tr>
-                                        <td colSpan={10} className="px-5 py-12 text-center text-rose-500 font-medium">
+                                        <td colSpan={12} className="px-5 py-12 text-center text-rose-600 dark:text-rose-400 font-medium">
                                             Failed to load dispatch logs. Please check your connection and try again.
                                         </td>
                                     </tr>
@@ -708,15 +721,15 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
 
                                 {!isError && data?.data?.length === 0 ? (
                                     <tr>
-                                        <td colSpan={10} className="px-5 py-16 text-center">
+                                        <td colSpan={12} className="px-5 py-16 text-center">
                                             <div className="inline-flex flex-col items-center">
-                                                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3">
-                                                    <AlertCircle className="w-6 h-6 text-slate-400" />
+                                                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3 text-slate-400">
+                                                    <AlertCircle className="w-6 h-6" />
                                                 </div>
-                                                <span className="text-slate-800 dark:text-slate-200 font-semibold text-sm">
+                                                <span className="text-slate-900 dark:text-white font-semibold text-sm">
                                                     No incident records match your criteria
                                                 </span>
-                                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-sm">
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
                                                     Try clearing or adjusting the selected status tabs, priority, date range, or keywords.
                                                 </p>
                                                 {activeFiltersCount > 0 && (
@@ -750,11 +763,13 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                         const caller = incident.caller_name || (incident.resident ? `${incident.resident.first_name} ${incident.resident.last_name}` : 'Public Caller');
                                         const phone = incident.caller_phone_number || incident.resident?.phone_number;
 
+                                        const barangayDisplay = (typeof incident.barangay === 'object' ? incident.barangay?.barangay_name || incident.barangay?.name : incident.barangay) || '—';
+
                                         return (
-                                            <tr key={incident.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
-                                                {/* 1. Incident */}
-                                                <td className="px-4 py-4 align-top">
-                                                    <div className="font-semibold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                            <tr key={incident.id} className="hover:bg-slate-50/90 dark:hover:bg-white/[0.04] transition-colors group">
+                                                {/* 1. Incident ID */}
+                                                <td className="px-4 py-4 align-top whitespace-nowrap">
+                                                    <div className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                                                         {incident.reference_number || `#${incident.id}`}
                                                     </div>
                                                     <div className="mt-1">
@@ -772,9 +787,6 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                                             );
                                                         })()}
                                                     </div>
-                                                    <div className="text-[11px] text-slate-400 mt-1 truncate max-w-[130px]" title={incident.place_of_incident || (typeof incident.location === 'object' ? incident.location?.location_name || incident.location?.name : incident.location)}>
-                                                        {(typeof incident.barangay === 'object' ? incident.barangay?.barangay_name || incident.barangay?.name : incident.barangay) || (typeof incident.location === 'object' ? incident.location?.location_name || incident.location?.name : incident.location)}
-                                                    </div>
                                                 </td>
 
                                                 {/* 2. Emergency Type */}
@@ -784,48 +796,58 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                                     </span>
                                                 </td>
 
-                                                {/* 3. Date Reported */}
+                                                {/* 3. Barangay (Dedicated Column - Barangay Only) */}
                                                 <td className="px-4 py-4 align-top whitespace-nowrap">
-                                                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                                        <MapPin className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
+                                                        <span>
+                                                            {barangayDisplay}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                {/* 4. Date Reported */}
+                                                <td className="px-4 py-4 align-top whitespace-nowrap">
+                                                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                                                         {new Date(incident.created_at).toLocaleDateString()}
                                                     </div>
-                                                    <div className="text-[10px] text-slate-500 font-normal mt-0.5">
+                                                    <div className="text-[10px] text-slate-600 dark:text-slate-300 font-medium mt-0.5">
                                                         {new Date(incident.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </div>
                                                 </td>
 
-                                                {/* 4. Caller */}
+                                                {/* 5. Caller */}
                                                 <td className="px-4 py-4 align-top">
-                                                    <div className="text-xs text-slate-800 dark:text-slate-200 font-medium truncate max-w-[140px]" title={caller}>
+                                                    <div className="text-xs text-slate-900 dark:text-white font-semibold truncate max-w-[140px]" title={caller}>
                                                         {caller}
                                                     </div>
                                                     {phone && (
-                                                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                                        <div className="text-[10px] text-slate-700 dark:text-slate-300 font-mono font-medium mt-0.5">
                                                             {phone}
                                                         </div>
                                                     )}
                                                 </td>
 
-                                                {/* 5. Status */}
-                                                <td className="px-4 py-4 align-top">
+                                                {/* 6. Status */}
+                                                <td className="px-4 py-4 align-top whitespace-nowrap">
                                                     <span className={clsx(
-                                                        "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset uppercase",
-                                                        isPending ? 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-400' :
-                                                            incident.incident_status === 'verified' ? 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-400' :
-                                                                incident.incident_status === 'assigned' || incident.incident_status === 'responding' ? 'bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-500/10 dark:text-indigo-400' :
-                                                                    incident.incident_status === 'resolved' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400' :
-                                                                        incident.incident_status === 'cancelled' ? 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-400' :
-                                                                            incident.incident_status === 'rejected' ? 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-400' :
-                                                                                'bg-slate-50 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-400'
+                                                        "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold ring-1 ring-inset uppercase",
+                                                        isPending ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 ring-amber-500/30' :
+                                                            incident.incident_status === 'verified' ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 ring-blue-500/30' :
+                                                                incident.incident_status === 'assigned' || incident.incident_status === 'responding' ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 ring-indigo-500/30' :
+                                                                    incident.incident_status === 'resolved' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 ring-emerald-500/30' :
+                                                                        incident.incident_status === 'cancelled' ? 'bg-slate-100 dark:bg-slate-700/40 text-slate-600 dark:text-slate-300 ring-slate-300 dark:ring-slate-600/30' :
+                                                                            incident.incident_status === 'rejected' ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 ring-rose-500/30' :
+                                                                                'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 ring-slate-300 dark:ring-slate-700/30'
                                                     )}>
                                                         {incident.incident_status}
                                                     </span>
                                                 </td>
 
-                                                {/* 6. Priority */}
-                                                <td className="px-4 py-4 align-top">
+                                                {/* 7. Priority */}
+                                                <td className="px-4 py-4 align-top whitespace-nowrap">
                                                     {incident.priority ? (
-                                                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                                                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
                                                             <span
                                                                 className={clsx(
                                                                     'w-2 h-2 rounded-full shrink-0',
@@ -836,72 +858,79 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                                             <span>{incident.priority}</span>
                                                         </div>
                                                     ) : (
-                                                        <span className="text-xs text-slate-400">—</span>
+                                                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
                                                     )}
                                                 </td>
 
-                                                {/* 4. Dispatcher */}
-                                                <td className="px-5 py-4 align-top">
+                                                {/* 8. Dispatcher (Clean Name) */}
+                                                <td className="px-5 py-4 align-top whitespace-nowrap">
                                                     <div className="text-[13.5px] font-medium text-slate-800 dark:text-slate-200">
                                                         {dispatcher}
                                                     </div>
-                                                    {verificationLog && (
-                                                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
-                                                            Verified: {new Date(verificationLog.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </td>
+
+                                                {/* 9. Verified Time (Dedicated Column) */}
+                                                <td className="px-5 py-4 align-top whitespace-nowrap">
+                                                    {verificationLog ? (
+                                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 shadow-xs">
+                                                            <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                                            <span>{new Date(verificationLog.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                                                         </div>
+                                                    ) : (
+                                                        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">—</span>
                                                     )}
                                                 </td>
 
-                                                {/* 5. Resources */}
+                                                {/* 10. Resources */}
                                                 <td className="px-5 py-4 align-top">
                                                     {dispatches.length > 0 ? (
                                                         <div className="text-xs space-y-0.5">
-                                                            <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-                                                                <Truck className="w-3.5 h-3.5 text-indigo-500" />
+                                                            <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                                                                <Truck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                                                                 <span>{ambulances || 'Assigned'}</span>
                                                             </div>
-                                                            <div className="text-[11px] text-slate-500 font-normal pl-5">
+                                                            <div className="text-[11px] text-slate-700 dark:text-slate-300 font-medium pl-5">
                                                                 {crewCount} Responders
                                                             </div>
                                                         </div>
                                                     ) : (
-                                                        <span className="text-xs text-slate-400 font-normal italic">No dispatches</span>
+                                                        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium italic">No dispatches</span>
                                                     )}
                                                 </td>
 
-                                                {/* 6. Last Action */}
-                                                <td className="px-5 py-4 align-top">
+                                                {/* 11. Last Action */}
+                                                <td className="px-5 py-4 align-top whitespace-nowrap">
                                                     {latestLog ? (
                                                         <>
-                                                            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                                                                 {latestLog.action?.name}
                                                             </div>
-                                                            <div className="text-[10px] text-slate-400 mt-0.5 font-normal">
+                                                            <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
                                                                 {new Date(latestLog.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
                                                             </div>
                                                         </>
                                                     ) : (
-                                                        <span className="text-xs text-slate-400 font-normal italic">
+                                                        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium italic">
                                                             {incident.incident_status === 'rejected' ? 'Rejected' : incident.incident_status === 'cancelled' ? 'Cancelled' : 'Reported'}
                                                         </span>
                                                     )}
                                                 </td>
 
-                                                {/* 7. Action buttons */}
-                                                <td className="px-5 py-4 align-top text-right">
-                                                    <div className="inline-flex items-center gap-1.5">
+                                                {/* 12. Action buttons */}
+                                                <td className="px-5 py-4 align-top text-right whitespace-nowrap">
+                                                    <div className="inline-flex items-center gap-2">
                                                         <button
                                                             type="button"
                                                             onClick={() => printIncidentDetailReport(incident, { preparedBy: auth?.user ? `${auth.user.first_name} ${auth.user.last_name}` : dispatcher })}
                                                             title="Print Incident Report"
-                                                            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors shadow-xs cursor-pointer active:scale-95"
+                                                            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs cursor-pointer active:scale-95"
                                                         >
                                                             <Printer className="w-3.5 h-3.5" />
                                                         </button>
 
                                                         <Link
                                                             href={typeof window !== 'undefined' && window.location.search ? `${baseUrl}/${incident.id}${window.location.search}` : (status ? `${baseUrl}/${incident.id}?status=${encodeURIComponent(status)}` : `${baseUrl}/${incident.id}`)}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 shadow-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl text-xs font-semibold transition-all group-hover:border-blue-300 dark:group-hover:border-blue-500/50 group-hover:text-blue-600 dark:group-hover:text-blue-400 active:scale-95"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F61509] hover:bg-[#d91207] text-white font-bold text-xs rounded-xl shadow-md shadow-red-600/30 transition-all border border-red-400/30 active:scale-95 group-hover:scale-105"
                                                         >
                                                             <span>View History</span>
                                                             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -918,9 +947,9 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
 
                     {/* Pagination */}
                     {data?.last_page > 1 && (
-                        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
-                            <span className="text-xs text-slate-500 font-normal">
-                                Showing <span className="font-semibold text-slate-700 dark:text-slate-300">{data.from}</span> to <span className="font-semibold text-slate-700 dark:text-slate-300">{data.to}</span> of <span className="font-semibold text-slate-700 dark:text-slate-300">{data.total}</span> entries
+                        <div className="px-5 py-3.5 border-t border-slate-200/90 dark:border-white/10 flex items-center justify-between bg-slate-50/70 dark:bg-slate-950/50 relative z-10">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">
+                                Showing <span className="font-semibold text-slate-900 dark:text-white">{data.from}</span> to <span className="font-semibold text-slate-900 dark:text-white">{data.to}</span> of <span className="font-semibold text-slate-900 dark:text-white">{data.total}</span> entries
                             </span>
 
                             <div className="flex items-center gap-1">
@@ -928,7 +957,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                     type="button"
                                     onClick={() => setPage(p => Math.max(1, p - 1))}
                                     disabled={page === 1}
-                                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
                                 </button>
@@ -937,7 +966,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                     {data.links?.filter((l: any) => !l.label.includes('Previous') && !l.label.includes('Next')).map((link: any, index: number) => {
                                         const pageNum = parseInt(link.label);
                                         if (isNaN(pageNum)) return (
-                                            <span key={index} className="px-2.5 py-1 text-xs text-slate-400">...</span>
+                                            <span key={index} className="px-2.5 py-1 text-xs text-slate-400 dark:text-slate-500">...</span>
                                         );
                                         return (
                                             <button
@@ -947,8 +976,8 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                                 className={clsx(
                                                     "px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer",
                                                     link.active
-                                                        ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs"
-                                                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800"
+                                                        ? "bg-[#F61509] text-white shadow-xs font-bold"
+                                                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                                                 )}
                                             >
                                                 {pageNum}
@@ -961,7 +990,7 @@ export default function DispatchLogsIndex({ barangays = OPOL_BARANGAYS_LIST, ini
                                     type="button"
                                     onClick={() => setPage(p => Math.min(data.last_page, p + 1))}
                                     disabled={page === data.last_page}
-                                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                                 >
                                     <ChevronRight className="w-4 h-4" />
                                 </button>

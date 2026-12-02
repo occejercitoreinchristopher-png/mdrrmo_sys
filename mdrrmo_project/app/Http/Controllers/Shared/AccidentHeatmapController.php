@@ -9,6 +9,7 @@ use App\Models\HeatmapManualPinImage;
 use App\Models\Incident;
 use App\Models\IncidentImage;
 use App\Models\IncidentType;
+use App\Services\DynamicHeatmapRiskService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -70,7 +71,10 @@ class AccidentHeatmapController extends Controller
             }
         }
 
-        $status = $request->input('status', 'all');
+        $riskService = new DynamicHeatmapRiskService();
+        $rawStatus = strtolower(trim((string) $request->input('status', '')));
+        // Default dataset for dynamic risk classification is Resolved incidents
+        $status = ($rawStatus === '' || $rawStatus === 'all') ? 'resolved' : $rawStatus;
         $rawThreshold = $request->input('min_threshold', 1);
         $minThreshold = is_numeric($rawThreshold) ? max(1, (int) $rawThreshold) : (string) $rawThreshold;
 
@@ -111,7 +115,7 @@ class AccidentHeatmapController extends Controller
             'dispatches.patientCareRecords.images.user',
         ]);
 
-        // Exclude prank reports & cancelled/rejected reports from heatmap
+        // Exclude prank reports & cancelled/rejected/pending/unverified reports from risk dataset
         $query->where('is_prank', false);
         $query->whereNotIn('incident_status', ['cancelled', 'rejected']);
 
@@ -174,10 +178,10 @@ class AccidentHeatmapController extends Controller
         )->values();
 
         // Map incidents for frontend heatmap and recent list
-        $incidentsData = $filteredIncidents->map(function ($inc) {
-            $lat = $inc->incident_latitude ? (float) $inc->incident_latitude : null;
-            $lng = $inc->incident_longitude ? (float) $inc->incident_longitude : null;
-            $hasCoords = $lat !== null && $lng !== null && $lat > 0 && $lng > 0;
+        $incidentsData = $filteredIncidents->map(function ($inc) use ($riskService) {
+            $lat = $inc->incident_latitude !== null ? (float) $inc->incident_latitude : null;
+            $lng = $inc->incident_longitude !== null ? (float) $inc->incident_longitude : null;
+            $hasCoords = $riskService->hasValidCoordinates($lat, $lng);
 
             $purokOrLocation = $inc->incident_address ?: ($inc->place_of_incident ?: ($inc->location_code ? "Marker {$inc->location_code}" : 'Opol, Misamis Oriental'));
 
@@ -345,6 +349,7 @@ class AccidentHeatmapController extends Controller
                 'incident_type' => $inc->incidentType?->incident_type_name ?? $inc->incidentType?->name ?? 'Emergency',
                 'incident_type_id' => $inc->incident_type_id,
                 'status' => $inc->incident_status,
+                'is_prank' => (bool) ($inc->is_prank ?? false),
                 'priority' => $inc->priority ?? 'Moderate',
                 'address' => $purokOrLocation,
                 'purok_or_location' => $purokOrLocation,
@@ -366,6 +371,9 @@ class AccidentHeatmapController extends Controller
                 'dispatches' => $dispatchesList,
                 'patients' => $patientsList,
                 'created_at' => $inc->created_at ? $inc->created_at->toISOString() : null,
+                'recorded_at' => $inc->created_at
+                    ? $inc->created_at->toISOString()
+                    : ($inc->reported_at ? Carbon::parse($inc->reported_at)->toISOString() : null),
                 'formatted_date' => $inc->created_at ? $inc->created_at->format('M d, Y h:i A') : '',
                 'incident_date' => $inc->created_at ? $inc->created_at->format('M d, Y') : '',
                 'incident_time' => $inc->created_at ? $inc->created_at->format('h:i A') : '',
@@ -576,11 +584,13 @@ class AccidentHeatmapController extends Controller
             ->sortByDesc(fn($item) => $item['created_at'] ?? '')
             ->values();
 
-        // 1. Calculate Ranked Hotspots (Option A non-overlapping 20m circles)
-        //    Rule: 1 specific Emergency Type selected => 1-2 Low / 3 Mod / 4+ High;
-        //          All OR 2+ Emergency Types selected => 1-4 Low / 5-8 Mod / 9+ High.
+        // 1. Calculate Ranked Hotspots using existing 20m spatial clustering + Dynamic Time-Decay Risk Scoring
+        //    Adaptive thresholds:
+        //    - All / Multiple Emergency Types: 0 No Incidents | <2.5 Low | 2.5-<4.5 Mod | 4.5-<8.5 Mod-High | >=8.5 High
+        //    - 1 Specific Emergency Type:      0 No Incidents | <1.5 Low | 1.5-<2.5 Mod | 2.5-<3.5 Mod-High | >=3.5 High
         $isSpecificSingleType = count($selectedEmergencyTypes) === 1;
-        $hotspots = $this->calculateClusters20m($combinedRecords, $minThreshold, $isSpecificSingleType);
+        $referenceDate = $riskService->resolveReferenceDate($period, $selectedYears, $selectedMonths);
+        $hotspots = $this->calculateClusters20m($combinedRecords, $minThreshold, $isSpecificSingleType, $referenceDate, $riskService);
 
         // 2. Calculate Analytics Data
         $analytics = $this->calculateAnalytics($combinedRecords, $filteredIncidents);
@@ -667,6 +677,7 @@ class AccidentHeatmapController extends Controller
             'totalIncidentsCount' => $combinedRecords->count(),
             'validCoordinatesCount' => $combinedRecords->where('has_coords', true)->count(),
             'missingCoordinatesCount' => $combinedRecords->where('has_coords', false)->count(),
+            'referenceDate' => $referenceDate->toIso8601String(),
             'userRole' => $userRole,
         ]);
     }
@@ -998,16 +1009,27 @@ class AccidentHeatmapController extends Controller
      *     - ORANGE (Moderate): 3 incidents
      *     - RED (High): 4+ incidents
      */
-    protected function calculateClusters20m($incidents, $minThreshold = 1, bool $isSpecificType = false): array
-    {
+    protected function calculateClusters20m(
+        $incidents,
+        $minThreshold = 1,
+        bool $isSpecificType = false,
+        ?Carbon $referenceDate = null,
+        ?DynamicHeatmapRiskService $riskService = null
+    ): array {
+        $riskService = $riskService ?? new DynamicHeatmapRiskService();
+        $referenceDate = $referenceDate ?? Carbon::now();
         $circleRadiusMeters = 20.0;
         $nonOverlapMeters = $circleRadiusMeters * 2.0; // 40m: prevents two 20m-radius circles from overlapping
 
         // 1. Filter incidents with valid geographical coordinates (polygons rendered as enclosed areas, not point pins)
         $validIncidents = [];
         foreach ($incidents as $inc) {
-            if (!empty($inc['has_coords']) && $inc['latitude'] !== null && $inc['longitude'] !== null) {
+            if (!empty($inc['has_coords']) && $riskService->hasValidCoordinates($inc['latitude'] ?? null, $inc['longitude'] ?? null)) {
                 if (!empty($inc['is_manual_pin']) && ($inc['geometry_type'] ?? '') === 'POLYGON') {
+                    continue;
+                }
+                // Only qualifying Resolved incidents (plus existing non-polygon manual pins for display preservation)
+                if (empty($inc['is_manual_pin']) && !$riskService->isQualifyingIncident($inc)) {
                     continue;
                 }
                 $validIncidents[] = $inc;
@@ -1203,105 +1225,80 @@ class AccidentHeatmapController extends Controller
 
         $clusters = $chronoClusters;
 
-        // 4. Process clusters into color classification & dominant type metadata:
-        // - RED (High Concentration): 4 or more recorded incidents within the cluster
-        // - ORANGE (Moderate Concentration): Exactly 3 recorded incidents within the cluster
-        // - YELLOW (Low Concentration): 1–2 recorded incidents within the cluster
+        // 4. Process clusters using Dynamic Time-Decay Risk Classification (preserving existing 20m spatial clusters)
         $processed = [];
         foreach ($clusters as $c) {
             // Sort contained incidents newest-first for UI inspection
             usort($c['incidents'], fn($a, $b) => $b['id'] <=> $a['id']);
             $c['incident_ids'] = array_column($c['incidents'], 'id');
 
-            $count = $c['incident_count'];
-            $highMin = $isSpecificType ? 4 : 9;
-            $modMin = $isSpecificType ? 3 : 5;
+            // Evaluate Dynamic Time-Decay Risk strictly from qualifying Resolved incidents in this cluster
+            $risk = $riskService->evaluateClusterRisk($c['incidents'], $referenceDate, $isSpecificType);
 
-            // Frequency-based count rank: 4 = High, 3 = Mod-High, 2 = Moderate, 1 = Low
-            if ($count >= $highMin) {
-                $countRank = 4;
-            } elseif ($count >= $modMin) {
-                $countRank = 3;
-            } elseif ($count >= ($isSpecificType ? 2 : 3)) {
-                $countRank = 2;
-            } else {
-                $countRank = 1;
-            }
-
-            // Check if any manual pin in this cluster has an explicit risk level
-            $manualRiskRank = 0;
-            foreach ($c['incidents'] as $item) {
-                $lvl = strtolower((string) ($item['risk_level'] ?? ($item['priority'] ?? '')));
-                $r = 0;
-                if (str_contains($lvl, 'high') && ! str_contains($lvl, 'mod')) {
-                    $r = 4;
-                } elseif (str_contains($lvl, 'mod-high') || str_contains($lvl, 'moderate-high')) {
-                    $r = 3;
-                } elseif (str_contains($lvl, 'mod')) {
-                    $r = 2;
-                } elseif (str_contains($lvl, 'low')) {
-                    $r = 1;
-                }
-                if ($r > $manualRiskRank) {
-                    $manualRiskRank = $r;
-                }
-            }
-
-            $effectiveRank = max($countRank, $manualRiskRank);
-
-            if ($effectiveRank >= 4) {
-                $color = '#EF4444'; // Red
-                $classification = 'High Incident Concentration';
-                $intensity = 'Critical';
-                $intensityClass = 'critical';
-                $badgeText = $count >= $highMin ? ($isSpecificType ? 'High (4+)' : 'High (9+)') : 'High Risk';
-            } elseif ($effectiveRank === 3) {
-                $color = '#F97316'; // Orange
-                $classification = 'Moderate-High Incident Concentration';
-                $intensity = 'High';
-                $intensityClass = 'high';
-                $badgeText = $count >= $modMin ? ($isSpecificType ? 'Mod-High (3)' : 'Mod-High (5-8)') : 'Mod-High Risk';
-            } elseif ($effectiveRank === 2) {
-                $color = '#FACC15'; // Yellow
-                $classification = 'Moderate Incident Concentration';
-                $intensity = 'Moderate';
-                $intensityClass = 'moderate';
-                $badgeText = $isSpecificType ? 'Moderate (2)' : 'Moderate (3-4)';
-            } else {
-                $color = '#3B82F6'; // Blue (Low 1-2)
-                $classification = 'Low Incident Concentration';
-                $intensity = 'Moderate';
-                $intensityClass = 'moderate';
-                $badgeText = $isSpecificType ? 'Low (1)' : 'Low (1-2)';
-            }
+            $rawResolvedCount = (int) $risk['raw_resolved_count'];
+            $dynamicRiskScore = (float) $risk['dynamic_risk_score'];
+            $countRank = (int) $risk['count_rank'];
+            $priorityRank = (int) $risk['priority_rank'];
+            $effectiveRank = (int) $risk['effective_rank'];
+            $riskLevel = (string) $risk['risk_level'];
 
             // Compute dominant emergency type & unique type list for mixed clusters
-            $typeCounts = array_count_values($c['incident_types']);
+            $qualifyingTypes = [];
+            foreach ($c['incidents'] as $incItem) {
+                if (empty($incItem['is_manual_pin']) && $riskService->isQualifyingIncident($incItem)) {
+                    $qualifyingTypes[] = $incItem['incident_type'] ?? 'General Emergency';
+                }
+            }
+            $typePool = !empty($qualifyingTypes) ? $qualifyingTypes : $c['incident_types'];
+            $typeCounts = array_count_values($typePool);
             arsort($typeCounts);
             $mostCommonType = !empty($typeCounts) ? array_key_first($typeCounts) : 'General Emergency';
 
-            $c['color'] = $color;
-            $c['classification'] = $classification;
-            $c['intensity'] = $intensity;
-            $c['intensity_class'] = $intensityClass;
-            $c['badge_text'] = $badgeText;
+            $c['raw_resolved_count'] = $rawResolvedCount;
+            $c['incident_count'] = $rawResolvedCount;
+            $c['dynamic_risk_score'] = $dynamicRiskScore;
+            $c['count_rank'] = $countRank;
+            $c['priority_rank'] = $priorityRank;
+            $c['effective_rank'] = $effectiveRank;
+            $c['risk_level'] = $riskLevel;
+            $c['level'] = $risk['level'];
+            $c['color'] = $risk['color'];
+            $c['classification'] = $risk['classification'];
+            $c['intensity'] = $risk['intensity'];
+            $c['intensity_class'] = $risk['intensity_class'];
+            $c['badge_text'] = $risk['badge_text'];
+            $c['reference_date'] = $risk['reference_date'];
             $c['incident_type'] = $mostCommonType;
             $c['most_common_type'] = $mostCommonType;
             $c['unique_types'] = array_keys($typeCounts);
             $c['radius_meters'] = 20;
 
+            // Filter by dynamic effective risk rank
             $meetsThreshold = true;
             $fStr = strtolower(trim((string) $minThreshold));
             if ($fStr === 'low') {
-                $meetsThreshold = $isSpecificType ? ($count === 1) : ($count >= 1 && $count <= 2);
+                $meetsThreshold = $effectiveRank === 1;
             } elseif ($fStr === 'moderate_only') {
-                $meetsThreshold = $isSpecificType ? ($count === 2) : ($count >= 3 && $count <= 4);
+                $meetsThreshold = $effectiveRank === 2;
             } elseif ($fStr === 'mod_high_only') {
-                $meetsThreshold = $isSpecificType ? ($count === 3) : ($count >= 5 && $count <= 8);
+                $meetsThreshold = $effectiveRank === 3;
             } elseif ($fStr === 'high' || $fStr === 'high_only') {
-                $meetsThreshold = $isSpecificType ? ($count >= 4) : ($count >= 9);
+                $meetsThreshold = $effectiveRank >= 4;
+            } elseif ($fStr === 'moderate_plus') {
+                $meetsThreshold = $effectiveRank >= 2;
+            } elseif ($fStr === 'mod_high_plus') {
+                $meetsThreshold = $effectiveRank >= 3;
             } elseif (is_numeric($minThreshold)) {
-                $meetsThreshold = $count >= (int) $minThreshold;
+                $numVal = (int) $minThreshold;
+                if ($numVal <= 1) {
+                    $meetsThreshold = true;
+                } elseif ($numVal >= ($isSpecificType ? 4 : 9)) {
+                    $meetsThreshold = $effectiveRank >= 4;
+                } elseif ($numVal >= ($isSpecificType ? 3 : 5)) {
+                    $meetsThreshold = $effectiveRank >= 3;
+                } elseif ($numVal >= ($isSpecificType ? 2 : 3)) {
+                    $meetsThreshold = $effectiveRank >= 2;
+                }
             }
             $c['meets_threshold'] = $meetsThreshold;
 
@@ -1318,8 +1315,19 @@ class AccidentHeatmapController extends Controller
             }
         }
 
-        // 4. Sort descending by incident count (largest clusters first)
-        usort($processed, fn($a, $b) => $b['incident_count'] <=> $a['incident_count']);
+        // 4. Sort strictly by final effective risk rank DESC (High -> Mod-High -> Moderate -> Low -> No Incidents),
+        //    then by higher Dynamic Weighted Risk Score DESC.
+        usort($processed, function ($a, $b) {
+            $rankDiff = ((int) ($b['effective_rank'] ?? 0)) <=> ((int) ($a['effective_rank'] ?? 0));
+            if ($rankDiff !== 0) {
+                return $rankDiff;
+            }
+            $scoreDiff = ((float) ($b['dynamic_risk_score'] ?? 0.0)) <=> ((float) ($a['dynamic_risk_score'] ?? 0.0));
+            if (abs($scoreDiff) > 0.0001) {
+                return $scoreDiff > 0 ? 1 : -1;
+            }
+            return ((int) ($b['raw_resolved_count'] ?? 0)) <=> ((int) ($a['raw_resolved_count'] ?? 0));
+        });
 
         // 5. Assign numerical rank
         $ranked = [];

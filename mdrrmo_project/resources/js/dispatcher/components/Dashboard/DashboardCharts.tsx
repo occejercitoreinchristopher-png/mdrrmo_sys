@@ -57,35 +57,32 @@ export default function DashboardCharts({
                 },
                 dropShadow: { enabled: false },
             },
-            // Strict 3 colors: Crimson, Emerald, Blue
-            colors: ['#F61509', '#10B981', '#3B82F6'],
+            // Strict 3 solid vibrant colors: Crimson (#E61919), Emerald (#10B981), Electric Blue (#2563EB)
+            colors: ['#E61919', '#10B981', '#2563EB'],
             plotOptions: {
                 bar: {
-                    borderRadius: 7,
+                    borderRadius: 6,
                     borderRadiusApplication: 'end',
-                    columnWidth: '58%',
+                    columnWidth: '55%',
                     dataLabels: { position: 'top' },
                 },
             },
             fill: {
-                type: 'gradient',
-                gradient: {
-                    shade: isDark ? 'dark' : 'light',
-                    type: 'vertical',
-                    shadeIntensity: 0.35,
-                    opacityFrom: 0.98,
-                    opacityTo: 0.65,
-                    stops: [0, 100],
-                },
+                type: 'solid',
+                opacity: 1,
             },
-            stroke: { show: true, width: 2, colors: ['transparent'] },
+            stroke: {
+                show: true,
+                width: 1,
+                colors: isDark ? ['#0b1120'] : ['#ffffff'],
+            },
             xaxis: {
                 categories,
                 labels: {
                     style: {
-                        colors: isDark ? '#94a3b8' : '#64748b',
-                        fontSize: '11px',
-                        fontWeight: 600,
+                        colors: isDark ? '#e2e8f0' : '#1e293b',
+                        fontSize: '12px',
+                        fontWeight: 700,
                     },
                 },
                 axisBorder: { show: false },
@@ -97,8 +94,9 @@ export default function DashboardCharts({
                 labels: {
                     formatter: (val: number) => `${Math.round(val)}`,
                     style: {
-                        colors: isDark ? '#64748b' : '#64748b',
-                        fontSize: '11px',
+                        colors: isDark ? '#cbd5e1' : '#1e293b',
+                        fontSize: '12px',
+                        fontWeight: 700,
                     },
                 },
             },
@@ -124,19 +122,35 @@ export default function DashboardCharts({
     return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mb-6">
             {/* Main Rising Bar Trend (7-8 cols) */}
-            <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0b1120]/90 shadow-xs overflow-hidden h-fit">
-                <div className="p-5 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#0b1120]/90 shadow-xs overflow-hidden h-fit">
+                <div className="p-5 border-b border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-[#F61509]">
+                        <div className="w-9 h-9 rounded-xl bg-rose-100 border border-rose-300 text-[#F61509] dark:bg-rose-500/20 dark:border-rose-500/30 flex items-center justify-center">
                             <TrendingUp className="w-4 h-4" />
                         </div>
                         <div>
-                            <h3 className="font-semibold text-slate-900 dark:text-white text-[15px]">
+                            <h3 className="font-bold text-slate-950 dark:text-white text-base">
                                 Incident &amp; Dispatch Performance
                             </h3>
-                            <p className="text-xs font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
                                 {sixMonthReported} reported • {sixMonthResolved} resolved
                             </p>
+                        </div>
+                    </div>
+
+                    {/* High-Contrast Legend Badges */}
+                    <div className="flex items-center gap-3 sm:gap-4 flex-wrap text-xs font-bold">
+                        <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#E61919] ring-1 ring-red-400" />
+                            <span>Reported</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] ring-1 ring-emerald-400" />
+                            <span>Resolved</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB] ring-1 ring-blue-400" />
+                            <span>Dispatches</span>
                         </div>
                     </div>
                 </div>

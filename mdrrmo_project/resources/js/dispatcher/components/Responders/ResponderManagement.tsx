@@ -312,45 +312,45 @@ export default function ResponderManagement({
 
         let badgeConfig = {
             label: 'Offline',
-            dotClass: 'bg-slate-400',
+            dotClass: 'bg-slate-500',
             containerClass:
-                'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-white/10',
+                'bg-slate-100 dark:bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/10',
         };
 
         if (status === 'assigned') {
             badgeConfig = {
                 label: 'Assigned',
-                dotClass: 'bg-cyan-500 animate-pulse',
+                dotClass: 'bg-cyan-600 dark:bg-cyan-400 animate-pulse',
                 containerClass:
-                    'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/25',
+                    'bg-cyan-50 dark:bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-300 dark:border-cyan-500/30',
             };
         } else if (status === 'available') {
             badgeConfig = {
                 label: 'Available',
-                dotClass: 'bg-emerald-500',
+                dotClass: 'bg-emerald-600 dark:bg-emerald-400',
                 containerClass:
-                    'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
+                    'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/30',
             };
         }
 
         return (
             <div className="flex flex-col gap-1 items-start">
                 <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeConfig.containerClass}`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeConfig.containerClass}`}
                 >
                     <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${badgeConfig.dotClass}`} />
                     <span>{badgeConfig.label}</span>
                 </span>
                 <span
-                    className={`text-[10px] font-medium tracking-wide flex items-center gap-1 ${
+                    className={`text-[10px] font-semibold tracking-wide flex items-center gap-1 ${
                         isLoggedIn
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-slate-400 dark:text-slate-500'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-600 dark:text-slate-400'
                     }`}
                 >
                     <span
                         className={`w-1.5 h-1.5 rounded-full ${
-                            isLoggedIn ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'
+                            isLoggedIn ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-slate-500 dark:bg-slate-500'
                         }`}
                     />
                     {isLoggedIn ? 'App Online' : 'App Offline'}
@@ -384,9 +384,9 @@ export default function ResponderManagement({
                                 </span>
                             )}
                         </div>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             Role:{' '}
-                            <span className="text-slate-800 dark:text-slate-300 font-medium capitalize">
+                            <span className="text-slate-900 dark:text-slate-100 font-semibold capitalize">
                                 {toPascalCase(row.display_role || 'Responder')}
                             </span>
                         </span>
@@ -405,10 +405,10 @@ export default function ResponderManagement({
                     `RSP-${String(row.id).padStart(4, '0')}`;
                 return (
                     <div className="flex flex-col items-start">
-                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/5 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10">
                             {badge}
                         </span>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 font-mono">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
                             ID #{row.id}
                         </span>
                     </div>
@@ -420,16 +420,16 @@ export default function ResponderManagement({
             header: 'Team / Pool',
             render: (_: any, row: any) => (
                 <div className="flex flex-col items-start">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-200 capitalize">
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 capitalize">
                         {row.is_reliever ? (
-                            <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25">
+                            <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/25">
                                 Reliever Pool
                             </span>
                         ) : (
                             toPascalCase(row.permanent_crew || 'Unassigned')
                         )}
                     </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                         {row.is_reliever ? 'Standby Fill-in' : 'Permanent Assignment'}
                     </span>
                 </div>
@@ -439,7 +439,7 @@ export default function ResponderManagement({
             key: 'role',
             header: 'Role',
             render: (_: any, row: any) => (
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-0.5 rounded-lg border border-slate-200/80 dark:border-white/10 capitalize">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-white/5 px-2.5 py-0.5 rounded-lg border border-slate-200/80 dark:border-white/10 capitalize">
                     {toPascalCase(row.display_role || 'Responder')}
                 </span>
             ),
@@ -487,10 +487,10 @@ export default function ResponderManagement({
 
                 return (
                     <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                        <span className="text-xs font-bold text-cyan-700 dark:text-cyan-400">
                             Incident #{mission.incident_id}
                         </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 capitalize font-medium">
+                        <span className="text-[11px] text-slate-700 dark:text-slate-300 capitalize font-medium">
                             {toPascalCase(mission.dispatch_team)} • Active Deployment
                         </span>
                     </div>
@@ -505,7 +505,7 @@ export default function ResponderManagement({
                     variant="ghost"
                     size="sm"
                     onClick={() => handleSelectResponder(row)}
-                    className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    className="text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                 >
                     <span>Details</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -518,6 +518,7 @@ export default function ResponderManagement({
         <div className="space-y-4">
             {/* Page Header */}
             <PageHeader
+                category="Personnel & Crew Roster"
                 title="Responder Availability & Crew Roster"
                 subtitle="Track permanent team assignments, standby relievers, and live emergency mission deployments."
             />
@@ -601,7 +602,7 @@ export default function ResponderManagement({
                                     Updating...
                                 </span>
                             )}
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-mono">
                                 Showing {displayedUsers.length} of {summary.total}
                             </span>
                         </div>

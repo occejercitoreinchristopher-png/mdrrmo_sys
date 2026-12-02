@@ -28,6 +28,9 @@ export default function DispatcherLayout({ children, title }) {
             const handleEvent = (message: string, title?: string, type = 'info') => {
                 toast.success(message);
                 dispatchNotification(title || 'System Notification', message, type);
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('mdrrmo-operational-data-changed'));
+                }
                 router.reload();
             };
 

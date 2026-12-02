@@ -47,3 +47,9 @@ Schedule::command('app:archive-aged-records --years=3')
     ->monthlyOn(1, '02:00')
     ->name('monthly-3year-retention-archive')
     ->withoutOverlapping();
+
+// Daily Dynamic Time-Decay Incident Heatmap Risk Recalculation
+Schedule::command('heatmap:recalculate-risk')
+    ->daily()
+    ->name('daily-heatmap-risk-recalculation')
+    ->withoutOverlapping();

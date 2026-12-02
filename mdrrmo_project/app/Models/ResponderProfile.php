@@ -12,6 +12,17 @@ class ResponderProfile extends Model
         'is_reliever' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function () {
+            \App\Services\OperationalSummaryService::invalidateCache();
+        });
+
+        static::deleted(function () {
+            \App\Services\OperationalSummaryService::invalidateCache();
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -48,9 +59,13 @@ class ResponderProfile extends Model
                 ->values()
                 ->toArray();
 
-            static::where('availability', 'busy')
+            $updated = static::where('availability', 'busy')
                 ->whereNotIn('user_id', $activeAssignedUserIds)
                 ->update(['availability' => 'available']);
+
+            if ($updated > 0) {
+                \App\Services\OperationalSummaryService::invalidateCache();
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('syncBusyAvailability warning: ' . $e->getMessage());
         }

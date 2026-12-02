@@ -599,17 +599,17 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
 
                     <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                         <div className="space-y-2">
-                            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[11px] font-bold tracking-wider uppercase">
-                                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                                <Compass className="w-3.5 h-3.5" />
-                                Geographic Information System (GIS)
+                            <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-rose-600/20 text-rose-400 border border-rose-500/30">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                                    <span>Geographic Information System (GIS)</span>
+                                </span>
                             </div>
                             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                                Barangays & CAD Geolocation Registry
+                                Barangays &amp; CAD Geolocation Registry
                             </h1>
-                            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-                                Complete administrative registry of the <strong className="text-white">14 official barangays of Opol, Misamis Oriental</strong>. 
-                                Manage emergency landmark codes, streetlight reference markers, and tactical GIS coordinates for telephone CAD dispatches.
+                            <p className="text-xs sm:text-sm text-slate-300 mt-0.5 max-w-2xl">
+                                Manage official barangays of Opol, Misamis Oriental, emergency landmark codes, and tactical GIS coordinates for CAD dispatches.
                             </p>
                         </div>
 
@@ -646,16 +646,20 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
                 </div>
 
                 {/* Filter Tabs & Search Bar */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-white/10 shadow-xs">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 rounded-3xl border border-slate-800/80 shadow-xl relative overflow-hidden text-white">
+                    {/* Decorative glows */}
+                    <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
+
                     {/* Tabs */}
-                    <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+                    <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-800/70 border border-slate-700/50 overflow-x-auto pb-1 sm:pb-0 scrollbar-none relative z-10">
                         <button
                             type="button"
                             onClick={() => setActiveFilter('all')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                                 activeFilter === 'all'
-                                    ? 'bg-red-600 text-white shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                                    ? 'bg-[#F61509] text-white shadow-xs'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
                             }`}
                         >
                             All Barangays ({barangays.length || 14})
@@ -663,10 +667,10 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
                         <button
                             type="button"
                             onClick={() => setActiveFilter('mapped')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                 activeFilter === 'mapped'
-                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-400 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-white/5'
+                                    ? 'bg-[#F61509] text-white shadow-xs'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
                             }`}
                         >
                             With Markers ({mappedCount})
@@ -674,10 +678,10 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
                         <button
                             type="button"
                             onClick={() => setActiveFilter('unmapped')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                 activeFilter === 'unmapped'
-                                    ? 'bg-amber-600 text-white shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-white/5'
+                                    ? 'bg-[#F61509] text-white shadow-xs'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
                             }`}
                         >
                             Needs Survey ({unmappedCount})
@@ -685,10 +689,10 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
                         <button
                             type="button"
                             onClick={() => setActiveFilter('coastal')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                 activeFilter === 'coastal'
-                                    ? 'bg-sky-600 text-white shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-400 hover:text-sky-500 hover:bg-slate-100 dark:hover:bg-white/5'
+                                    ? 'bg-[#F61509] text-white shadow-xs'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
                             }`}
                         >
                             Coastal Belt
@@ -696,10 +700,10 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
                         <button
                             type="button"
                             onClick={() => setActiveFilter('inland_upland')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                 activeFilter === 'inland_upland'
-                                    ? 'bg-indigo-600 text-white shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-white/5'
+                                    ? 'bg-[#F61509] text-white shadow-xs'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/5'
                             }`}
                         >
                             Inland & Upland
@@ -707,8 +711,9 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
                     </div>
 
                     {/* Search Input */}
-                    <div className="w-full sm:w-72 shrink-0">
+                    <div className="w-full sm:w-72 shrink-0 relative z-10">
                         <SearchInput
+                            variant="command-center"
                             placeholder="Filter by barangay or landmark..."
                             value={barangaySearch}
                             onChange={setBarangaySearch}
@@ -719,26 +724,91 @@ export default function BarangayTable({ barangays = [] }: BarangayTableProps) {
 
                 {/* Content: Table View vs Tactical Cards */}
                 {viewMode === 'table' ? (
-                    <Card padding={false} className="overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm">
-                        <div className="p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                            <span className="font-medium">
+                    <div className="rounded-3xl bg-white/95 dark:bg-[#0c1220]/90 backdrop-blur-md border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden relative text-slate-900 dark:text-white transition-all duration-200">
+                        <div className="p-4 border-b border-slate-200/90 dark:border-white/10 flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 relative z-10">
+                            <span className="font-bold text-slate-900 dark:text-white">
                                 Showing {filteredBarangays.length} of {barangays.length || 14} Official Barangays
                             </span>
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
                                 Click any barangay row to configure its CAD location markers
                             </span>
                         </div>
-                        <div className="p-4">
-                            <DataTable
-                                columns={barangayColumns}
-                                data={filteredBarangays}
-                                keyField="id"
-                                emptyTitle="No barangay matching search"
-                                emptyDescription="Try searching for a different barangay name, zone, or landmark."
-                                emptyIcon={MapPin}
-                            />
+
+                        <div className="overflow-x-auto relative z-10">
+                            <table className="w-full text-sm text-left border-collapse">
+                                <thead className="text-[10px] uppercase font-bold text-slate-700 dark:text-slate-300 tracking-wider bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-200/90 dark:border-white/10">
+                                    <tr>
+                                        <th className="px-4 py-3.5 font-bold whitespace-nowrap">#</th>
+                                        <th className="px-4 py-3.5 font-bold whitespace-nowrap">Official Barangay</th>
+                                        <th className="px-4 py-3.5 font-bold whitespace-nowrap">Geographic Profile</th>
+                                        <th className="px-4 py-3.5 font-bold whitespace-nowrap">CAD Location Markers</th>
+                                        <th className="px-4 py-3.5 font-bold text-right whitespace-nowrap">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
+                                    {filteredBarangays.map((row) => {
+                                        const profile = OPOL_BARANGAY_PROFILES[row.name];
+                                        const zoneStyle = getZoneBadge(profile?.zoneType || 'inland', profile?.zone || 'District');
+                                        const ZoneIcon = zoneStyle.icon;
+                                        const total = row.location_codes_count || row.location_codes?.length || 0;
+
+                                        return (
+                                            <tr
+                                                key={row.id}
+                                                onClick={() => setSelectedBarangayId(row.id)}
+                                                className="hover:bg-slate-50/90 dark:hover:bg-white/[0.04] transition-colors cursor-pointer group"
+                                            >
+                                                <td className="px-4 py-4 whitespace-nowrap font-mono font-bold text-xs text-slate-700 dark:text-slate-300">
+                                                    #{String(row.id).padStart(2, '0')}
+                                                </td>
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 group-hover:scale-105 transition-transform">
+                                                            <ZoneIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                                        </div>
+                                                        <span className="font-bold text-slate-900 dark:text-white text-sm group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                                            Barangay {toPascalCase(row.name)}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <div className="text-xs text-slate-700 dark:text-slate-200 font-medium line-clamp-1 max-w-sm">
+                                                        {profile?.keyLandmarks || 'LGU Center & Residential District'}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    {total > 0 ? (
+                                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
+                                                            <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                                            {total} {total === 1 ? 'Registered Marker' : 'Registered Markers'}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-slate-500 dark:bg-slate-400" />
+                                                            0 Markers (Pending Survey)
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-4 text-right whitespace-nowrap">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setSelectedBarangayId(row.id);
+                                                        }}
+                                                        className="group inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#F61509] hover:bg-[#d91207] text-white shadow-md shadow-red-600/30 border border-red-400/30 transition-all cursor-pointer active:scale-95"
+                                                    >
+                                                        <span>Manage Markers</span>
+                                                        <ChevronRight className="w-3.5 h-3.5 text-white group-hover:translate-x-0.5 transition-all" />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
-                    </Card>
+                    </div>
                 ) : (
                     /* Tactical Cards Grid View */
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

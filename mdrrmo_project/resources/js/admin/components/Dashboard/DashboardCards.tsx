@@ -50,14 +50,14 @@ export default function DashboardStatCards({ stats = {} }: DashboardStatCardsPro
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {/* CARD 1: Resident App Users */}
             <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0b1120] text-slate-900 dark:text-white border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col justify-center group animate-in fade-in-50 slide-in-from-bottom-2 duration-500 hover:border-rose-500/30 transition-all">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     Resident App Users
                 </span>
                 <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
                         <AnimatedCounter value={totalResidents} duration={900} />
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">
+                    <span className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
                         registered residents
                     </span>
                 </div>
@@ -65,14 +65,14 @@ export default function DashboardStatCards({ stats = {} }: DashboardStatCardsPro
 
             {/* CARD 2: Ambulances Ready */}
             <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0b1120] text-slate-900 dark:text-white border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col justify-center group animate-in fade-in-50 slide-in-from-bottom-2 duration-500 delay-75 hover:border-rose-500/30 transition-all">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     Ambulances Ready
                 </span>
                 <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
                         <AnimatedCounter value={availableAmbulances} duration={800} />
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">
+                    <span className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
                         / <AnimatedCounter value={totalAmbulances} duration={800} /> fleet units
                     </span>
                 </div>
@@ -80,14 +80,14 @@ export default function DashboardStatCards({ stats = {} }: DashboardStatCardsPro
 
             {/* CARD 3: Responders on Duty */}
             <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0b1120] text-slate-900 dark:text-white border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col justify-center group animate-in fade-in-50 slide-in-from-bottom-2 duration-500 delay-150 hover:border-rose-500/30 transition-all">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     Responders on Duty
                 </span>
                 <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
                         <AnimatedCounter value={availableResponders} duration={800} />
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">
+                    <span className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
                         / <AnimatedCounter value={totalResponders} duration={800} /> personnel
                     </span>
                 </div>
@@ -95,7 +95,7 @@ export default function DashboardStatCards({ stats = {} }: DashboardStatCardsPro
 
             {/* CARD 4: Resolved Incidents */}
             <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0b1120] text-slate-900 dark:text-white border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col justify-center group animate-in fade-in-50 slide-in-from-bottom-2 duration-500 delay-200 hover:border-rose-500/30 transition-all">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     Resolved Incidents
                 </span>
                 <div className="flex items-baseline gap-2 mt-2">

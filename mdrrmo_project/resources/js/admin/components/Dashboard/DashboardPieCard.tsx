@@ -85,7 +85,7 @@ export default function DashboardPieCard({
                 description: 'Awaiting dispatcher verification',
                 count: pendingCount,
                 color: '#F59E0B', // Amber (matches filter bar Pending)
-                badgeStyle: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25',
+                badgeStyle: 'bg-amber-100 text-amber-950 border-amber-400 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/30 font-black',
                 dotStyle: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]',
                 icon: Clock,
             },
@@ -95,7 +95,7 @@ export default function DashboardPieCard({
                 description: 'Confirmed, ready for dispatch',
                 count: verifiedCount,
                 color: '#3B82F6', // Blue (matches filter bar Verified)
-                badgeStyle: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25',
+                badgeStyle: 'bg-blue-100 text-blue-950 border-blue-400 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/30 font-black',
                 dotStyle: 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]',
                 icon: ShieldCheck,
             },
@@ -105,7 +105,7 @@ export default function DashboardPieCard({
                 description: 'Ambulance & crew deployed',
                 count: assignedCount,
                 color: '#6366F1', // Indigo (matches filter bar Assigned)
-                badgeStyle: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25',
+                badgeStyle: 'bg-indigo-100 text-indigo-950 border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-500/30 font-black',
                 dotStyle: 'bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.5)]',
                 icon: Truck,
             },
@@ -115,7 +115,7 @@ export default function DashboardPieCard({
                 description: 'Responders active on site / treating',
                 count: respondingCount,
                 color: '#A855F7', // Purple (matches filter bar Responding)
-                badgeStyle: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25',
+                badgeStyle: 'bg-purple-100 text-purple-950 border-purple-400 dark:bg-purple-500/20 dark:text-purple-200 dark:border-purple-500/30 font-black',
                 dotStyle: 'bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]',
                 icon: MapPin,
             },
@@ -125,7 +125,7 @@ export default function DashboardPieCard({
                 description: 'Cancelled emergency reports',
                 count: cancelledCount,
                 color: '#64748B', // Slate Gray (matches filter bar Cancelled)
-                badgeStyle: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/25',
+                badgeStyle: 'bg-slate-200 text-slate-950 border-slate-400 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 font-black',
                 dotStyle: 'bg-slate-400 shadow-[0_0_8px_rgba(100,116,139,0.5)]',
                 icon: XCircle,
             },
@@ -135,7 +135,7 @@ export default function DashboardPieCard({
                 description: 'Declined / invalid emergency reports',
                 count: rejectedCount,
                 color: '#EF4444', // Red (matches filter bar Rejected)
-                badgeStyle: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
+                badgeStyle: 'bg-rose-100 text-rose-950 border-rose-400 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-500/30 font-black',
                 dotStyle: 'bg-rose-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]',
                 icon: Ban,
             },
@@ -245,7 +245,7 @@ export default function DashboardPieCard({
                                 show: true,
                                 fontSize: '11px',
                                 fontWeight: 700,
-                                color: isDark ? '#94a3b8' : '#64748b',
+                                color: isDark ? '#cbd5e1' : '#334155',
                                 offsetY: -4,
                             },
                             value: {
@@ -262,7 +262,7 @@ export default function DashboardPieCard({
                                 label: 'RESOLVED',
                                 fontSize: '10px',
                                 fontWeight: 800,
-                                color: isDark ? '#94a3b8' : '#64748b',
+                                color: isDark ? '#cbd5e1' : '#334155',
                                 formatter: () => `${totalTypedIncidents}`,
                             },
                         },
@@ -286,11 +286,11 @@ export default function DashboardPieCard({
     );
 
     return (
-        <div className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0b1120] p-5 sm:p-6 shadow-xs flex flex-col justify-between animate-in fade-in-50 slide-in-from-bottom-2 duration-700 delay-200">
+        <div className="rounded-2xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#0b1120] p-5 sm:p-6 shadow-xs flex flex-col justify-between animate-in fade-in-50 slide-in-from-bottom-2 duration-700 delay-200">
             {/* Header: Title + Compact 2-Tab Navigation */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-white/[0.06]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-white/[0.06]">
                 <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                    <h3 className="text-base font-extrabold text-slate-950 dark:text-white tracking-tight flex items-center gap-2">
                         {viewMode === 'status' ? (
                             <Activity className="w-4 h-4 text-[#F61509]" />
                         ) : (
@@ -301,7 +301,7 @@ export default function DashboardPieCard({
                 </div>
 
                 {/* 2-Tab Mode Switcher (Compact, modern pill aligned with heading) */}
-                <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 self-start sm:self-auto">
+                <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] border border-slate-300 dark:border-white/10 self-start sm:self-auto">
                     <button
                         type="button"
                         onClick={() => setViewMode('status')}
@@ -309,7 +309,7 @@ export default function DashboardPieCard({
                             'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
                             viewMode === 'status'
                                 ? 'bg-[#F61509] text-white shadow-xs'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                         )}
                     >
                         <Activity className="w-3.5 h-3.5" />
@@ -322,7 +322,7 @@ export default function DashboardPieCard({
                             'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
                             viewMode === 'types'
                                 ? 'bg-[#F61509] text-white shadow-xs'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                         )}
                     >
                         <PieChart className="w-3.5 h-3.5" />
@@ -344,7 +344,7 @@ export default function DashboardPieCard({
                             return (
                                 <div
                                     key={st.key}
-                                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-200/60 dark:border-white/[0.04] hover:border-slate-300 dark:hover:border-white/10 transition-all group"
+                                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.04] hover:border-slate-300 dark:hover:border-white/10 transition-all group"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div
@@ -359,12 +359,12 @@ export default function DashboardPieCard({
                                         </div>
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                                <span className="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white">
                                                     {st.name}
                                                 </span>
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full', st.dotStyle)} />
                                             </div>
-                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                            <p className="text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
                                                 {st.description}
                                             </p>
                                         </div>
@@ -373,7 +373,7 @@ export default function DashboardPieCard({
                                     <div className="flex items-center gap-2 shrink-0">
                                         <span
                                             className={clsx(
-                                                'px-3 py-1 rounded-lg text-xs font-black tabular-nums border min-w-[36px] text-center shadow-xs',
+                                                'px-3.5 py-1 rounded-lg text-sm font-black tabular-nums border min-w-[38px] text-center shadow-xs',
                                                 st.badgeStyle
                                             )}
                                         >
@@ -386,22 +386,22 @@ export default function DashboardPieCard({
                     </div>
 
                     {/* Reported Incidents Banner (Positioned directly below On Scene) */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/[0.06] mt-2">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-300 dark:border-white/[0.06] mt-2">
                         <div className="flex items-center gap-2.5">
                             <span className="relative flex h-2.5 w-2.5">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-blue-400" />
                                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500" />
                             </span>
                             <div>
-                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider block">
+                                <span className="text-xs font-black text-slate-950 dark:text-white uppercase tracking-wider block">
                                     Reported Incidents
                                 </span>
-                                <span className="text-[10px] text-slate-400">
+                                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                                     Total recorded emergency reports
                                 </span>
                             </div>
                         </div>
-                        <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums px-2.5 py-0.5 rounded-lg bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 shadow-xs">
+                        <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tabular-nums px-3 py-1 rounded-xl bg-white dark:bg-white/10 border border-slate-300 dark:border-white/10 shadow-xs">
                             {totalReported}
                         </span>
                     </div>

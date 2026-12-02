@@ -407,12 +407,12 @@ export default function ActiveDispatchWorkspace({
 
     const getPriorityColor = (priority: any) => {
         switch (priority?.toLowerCase()) {
-            case 'critical': return 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30';
-            case 'high': return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
+            case 'critical': return 'bg-rose-100/90 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300 border-rose-300 dark:border-rose-500/30';
+            case 'high': return 'bg-red-100/90 text-red-800 dark:bg-red-500/15 dark:text-red-300 border-red-300 dark:border-red-500/30';
             case 'moderate':
-            case 'medium': return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
-            case 'low': return 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30';
-            default: return 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30';
+            case 'medium': return 'bg-amber-100/90 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border-amber-300 dark:border-amber-500/30';
+            case 'low': return 'bg-blue-100/90 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 border-blue-300 dark:border-blue-500/30';
+            default: return 'bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300 border-slate-300 dark:border-slate-500/30';
         }
     };
 
@@ -489,11 +489,11 @@ export default function ActiveDispatchWorkspace({
                                 className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
                                     viewFilter === 'all'
                                         ? 'bg-red-600 text-white shadow-xs'
-                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                                 }`}
                             >
                                 <span>All</span>
-                                <span className="text-[10px] font-semibold opacity-90">({filteredVerified.length + filtered.length})</span>
+                                <span className="text-[10px] font-semibold opacity-95">({filteredVerified.length + filtered.length})</span>
                             </button>
                             <button
                                 type="button"
@@ -502,12 +502,12 @@ export default function ActiveDispatchWorkspace({
                                 className={`flex-1 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer flex items-center justify-center gap-1 ${
                                     viewFilter === 'pending'
                                         ? 'bg-amber-600 text-white shadow-xs'
-                                        : 'text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300'
+                                        : 'text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300'
                                 }`}
                             >
                                 <AlertCircle className="w-3 h-3 shrink-0" />
                                 <span>Pending</span>
-                                <span className="text-[10px] font-semibold opacity-90">({filteredVerified.length})</span>
+                                <span className="text-[10px] font-semibold opacity-95">({filteredVerified.length})</span>
                             </button>
                             <button
                                 type="button"
@@ -516,12 +516,12 @@ export default function ActiveDispatchWorkspace({
                                 className={`flex-1 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer flex items-center justify-center gap-1 ${
                                     viewFilter === 'dispatched'
                                         ? 'bg-red-600 text-white shadow-xs'
-                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                                 }`}
                             >
                                 <Truck className="w-3 h-3 shrink-0" />
                                 <span>Active</span>
-                                <span className="text-[10px] font-semibold opacity-90">({filtered.length})</span>
+                                <span className="text-[10px] font-semibold opacity-95">({filtered.length})</span>
                             </button>
                             <button
                                 type="button"
@@ -530,12 +530,12 @@ export default function ActiveDispatchWorkspace({
                                 className={`flex-1 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer flex items-center justify-center gap-1 ${
                                     viewFilter === 'fleet'
                                         ? 'bg-emerald-600 text-white shadow-xs'
-                                        : 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
+                                        : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300'
                                 }`}
                             >
                                 <Shield className="w-3 h-3 shrink-0" />
                                 <span>Fleet</span>
-                                <span className="text-[10px] font-semibold opacity-90">({readyAmbulances.length})</span>
+                                <span className="text-[10px] font-semibold opacity-95">({readyAmbulances.length})</span>
                             </button>
                         </div>
                     </div>
@@ -547,10 +547,10 @@ export default function ActiveDispatchWorkspace({
                         {(viewFilter === 'all' || viewFilter === 'pending') && filteredVerified.length > 0 && (
                             <div className="space-y-3 mb-5">
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-[11px] font-bold text-amber-500 uppercase tracking-widest flex items-center gap-1.5">
+                                    <h3 className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
                                         <AlertCircle className="w-3.5 h-3.5" /> Pending Assignment ({filteredVerified.length})
                                     </h3>
-                                    <span className="text-[10px] text-amber-500/80 font-bold bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+                                    <span className="text-[10px] text-amber-800 dark:text-amber-300 font-bold bg-amber-100/80 dark:bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-500/30">
                                         Action Required
                                     </span>
                                 </div>
@@ -594,8 +594,8 @@ export default function ActiveDispatchWorkspace({
                                                     )}
                                                 </div>
                                                 {elapsed && (
-                                                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 shrink-0">
-                                                        <Clock className="w-3 h-3 text-slate-400" />
+                                                    <span className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1 shrink-0">
+                                                        <Clock className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                                                         {elapsed}
                                                     </span>
                                                 )}
@@ -607,7 +607,7 @@ export default function ActiveDispatchWorkspace({
                                             </h3>
 
                                             {/* Location Badge */}
-                                            <div className="text-xs text-slate-600 dark:text-slate-300 flex items-start gap-1.5 mb-2 bg-slate-50 dark:bg-white/[0.03] p-2 rounded-xl border border-slate-200/60 dark:border-white/5">
+                                            <div className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-1.5 mb-2 bg-slate-50 dark:bg-white/[0.03] p-2 rounded-xl border border-slate-200/60 dark:border-white/5">
                                                 <MapPin className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
                                                 <div className="min-w-0 flex-1">
                                                     {barangayName && (
@@ -615,7 +615,7 @@ export default function ActiveDispatchWorkspace({
                                                             Brgy. {barangayName}
                                                         </span>
                                                     )}
-                                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 break-words block leading-relaxed">
+                                                    <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300 break-words block leading-relaxed">
                                                         {incident.place_of_incident || incident.incident_address || 'Opol, Misamis Oriental'}
                                                     </span>
                                                 </div>
@@ -623,10 +623,10 @@ export default function ActiveDispatchWorkspace({
 
                                             {/* Reporter Info (if available) */}
                                             {incident.resident && (
-                                                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-3 px-1">
-                                                    <span className="truncate">Caller: <span className="font-semibold text-slate-700 dark:text-slate-300">{incident.resident.first_name} {incident.resident.last_name}</span></span>
+                                                <div className="flex items-center justify-between text-[11px] text-slate-700 dark:text-slate-300 mb-3 px-1">
+                                                    <span className="truncate">Caller: <span className="font-semibold text-slate-900 dark:text-white">{incident.resident.first_name} {incident.resident.last_name}</span></span>
                                                     {incident.resident.phone_number && (
-                                                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 shrink-0">
+                                                        <span className="font-mono text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 shrink-0">
                                                             <Phone className="w-3 h-3" /> {incident.resident.phone_number}
                                                         </span>
                                                     )}
@@ -644,10 +644,10 @@ export default function ActiveDispatchWorkspace({
                                                             setFocusedTarget({ latitude: lat, longitude: lng, zoom: 16, key: incident.id });
                                                         }
                                                     }}
-                                                    className="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-slate-200/80 dark:border-white/10"
+                                                    className="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-900 dark:text-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-slate-200/80 dark:border-white/10"
                                                     title="Focus camera on incident location"
                                                 >
-                                                    <MapPin className="w-3.5 h-3.5 text-amber-500" />
+                                                    <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                                                     <span>Locate</span>
                                                 </button>
 

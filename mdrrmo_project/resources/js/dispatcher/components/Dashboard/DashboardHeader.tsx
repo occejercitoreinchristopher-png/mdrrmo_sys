@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { usePage } from '@inertiajs/react';
-import { Clock, Radio } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { toPascalCase } from '@/shared/utils/utils';
 import OperationalSummaryModal from '@/admin/components/Dashboard/OperationalSummaryModal';
 
@@ -39,37 +39,41 @@ export default function DashboardHeader({ initialAiSummary }: DashboardHeaderPro
         hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
     return (
-        <div className="mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2 mb-1">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-[#F61509] border border-rose-500/20">
-                            <Radio className="w-3 h-3 animate-pulse" />
-                            Dispatch Central
+        <div className="mb-6 rounded-3xl p-6 bg-gradient-to-r from-slate-900 via-[#0d1527] to-slate-900 text-white border border-slate-800/80 shadow-xl relative overflow-hidden">
+            {/* Decorative glows */}
+            <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-rose-600/20 text-rose-400 border border-rose-500/30">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                            <span>MDRRMO Dispatch Command</span>
                         </span>
                     </div>
-                    <h2 suppressHydrationWarning className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">
+                    <h1 suppressHydrationWarning className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                         {greeting},{' '}
                         <span className="text-[#F61509]">
                             {dispatcherName}
                         </span>
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
                         Live command center for MDRRMO emergency responses and dispatches.
                     </p>
                 </div>
                 {/* AI Summary Button & Live Clock */}
-                <div className="flex flex-wrap items-center gap-3 sm:self-center">
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
                     {/* AI Operational Summary Modal Button */}
-                    <OperationalSummaryModal initialSummary={initialAiSummary} />
+                    <OperationalSummaryModal initialSummary={initialAiSummary} darkSurface />
 
                     {/* Live Clock */}
-                    <div className="flex flex-col sm:items-end bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 px-4 py-2.5 rounded-2xl shadow-sm">
-                        <div className="flex items-center gap-1.5 text-lg sm:text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+                    <div className="flex flex-col sm:items-end bg-white/10 border border-white/15 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-sm">
+                        <div className="flex items-center gap-1.5 text-lg sm:text-xl font-black text-white font-mono tabular-nums">
                             <Clock className="w-4 h-4 text-[#F61509]" />
                             <span suppressHydrationWarning>{timeStr}</span>
                         </div>
-                        <p suppressHydrationWarning className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">{dateStr}</p>
+                        <p suppressHydrationWarning className="text-xs font-semibold text-slate-300 mt-0.5">{dateStr}</p>
                     </div>
                 </div>
             </div>

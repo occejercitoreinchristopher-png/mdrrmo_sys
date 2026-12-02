@@ -199,6 +199,7 @@ export default function PatientCareTable({ records = [], pagination = null }: Pa
     return (
         <div className="space-y-4">
             <PageHeader
+                category="Emergency Medical Records"
                 title="Patient Care Records"
                 subtitle="View and audit all emergency treatment and care records submitted by responder teams."
             />

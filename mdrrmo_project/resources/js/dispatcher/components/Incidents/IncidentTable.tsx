@@ -587,7 +587,7 @@ export default function IncidentTable({
             header: '#',
             sortable: true,
             render: (v) => (
-                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-mono font-bold text-xs text-slate-700 dark:text-slate-300">
                     #{v}
                 </span>
             ),
@@ -597,14 +597,14 @@ export default function IncidentTable({
             header: 'Date & Time',
             sortable: true,
             render: (v) => {
-                if (!v) return <span className="text-slate-400 text-xs">—</span>;
+                if (!v) return <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>;
                 const date = new Date(v);
                 return (
                     <div className="flex flex-col whitespace-nowrap leading-tight">
-                        <span className="text-xs font-medium text-slate-900 dark:text-slate-200">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                             {date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                             {date.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', hour12: true })}
                         </span>
                     </div>
@@ -619,7 +619,7 @@ export default function IncidentTable({
                 const cleanPlace = rawPlace.replace(/,?\s*Opol,?\s*Misamis\s*Oriental/gi, '').trim() || rawPlace;
 
                 return (
-                    <span className="text-xs text-slate-700 dark:text-slate-300 break-words block leading-relaxed" title={rawPlace}>
+                    <span className="text-xs font-medium text-slate-900 dark:text-slate-200 break-words block leading-relaxed" title={rawPlace}>
                         {cleanPlace}
                     </span>
                 );
@@ -631,10 +631,10 @@ export default function IncidentTable({
             render: (_, row) => {
                 const bgyName = typeof row.barangay === 'object' ? row.barangay?.barangay_name || row.barangay?.name : row.barangay;
 
-                if (!bgyName) return <span className="text-slate-400 text-xs">—</span>;
+                if (!bgyName) return <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>;
 
                 return (
-                    <span className="text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         Brgy. {bgyName}
                     </span>
                 );
@@ -648,10 +648,10 @@ export default function IncidentTable({
                 const rawTypeName = row.incident_type?.name || row.incident_type?.incident_type_name || '';
                 const name = resolveAuthoritativeCategory(complaint, rawTypeName);
                 if (!name) {
-                    return <span className="text-slate-400 text-xs">—</span>;
+                    return <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>;
                 }
                 return (
-                    <span className="text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {name}
                     </span>
                 );
@@ -663,7 +663,7 @@ export default function IncidentTable({
             render: (_, row) => {
                 const rawComplaint = getIncidentChiefComplaint(row);
                 if (!rawComplaint) {
-                    return <span className="text-slate-400 text-xs">—</span>;
+                    return <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>;
                 }
                 const complaints = rawComplaint
                     .split(',')
@@ -671,13 +671,13 @@ export default function IncidentTable({
                     .filter(Boolean);
 
                 if (complaints.length === 0) {
-                    return <span className="text-slate-400 text-xs">—</span>;
+                    return <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>;
                 }
 
                 if (complaints.length === 1) {
                     return (
                         <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/70 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/40 max-w-[210px] truncate"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/40 max-w-[210px] truncate"
                             title={complaints[0]}
                         >
                             {complaints[0]}
@@ -688,14 +688,14 @@ export default function IncidentTable({
                 return (
                     <div className="flex items-center gap-1.5 flex-nowrap" title={rawComplaint}>
                         <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/70 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/40 max-w-[140px] truncate"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/40 max-w-[140px] truncate"
                             title={complaints[0]}
                         >
                             {complaints[0]}
                         </span>
                         {complaints.length === 2 ? (
                             <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/70 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/40 max-w-[130px] truncate"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/40 max-w-[130px] truncate"
                                 title={complaints[1]}
                             >
                                 {complaints[1]}
@@ -741,11 +741,11 @@ export default function IncidentTable({
 
                 return (
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="text-xs text-slate-700 dark:text-slate-300 capitalize">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 capitalize">
                             {formatted || '—'}
                         </span>
                         {isPrank && (
-                            <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                            <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
                                 (Prank)
                             </span>
                         )}
@@ -772,14 +772,19 @@ export default function IncidentTable({
         <div>
             {/* Header */}
             <PageHeader
-                title={statusFilter === 'history' ? "Incident Records" : "Active Incidents"}
-                subtitle={statusFilter === 'history' ? "Historical incident records filtered by Barangay, emergency type, date range, and search keyword." : undefined}
+                category={statusFilter === 'history' ? 'Incident Archive & History' : 'Emergency Response Queue'}
+                title={statusFilter === 'history' ? 'Incident Records' : 'Active Incidents'}
+                subtitle={
+                    statusFilter === 'history'
+                        ? 'Review and manage historical emergency incidents filtered by barangay, emergency type, and date range.'
+                        : 'Monitor incoming emergency reports, verify caller details, and coordinate immediate dispatch actions.'
+                }
                 actions={
                     statusFilter !== 'history' ? (
                         <Button 
                             variant="primary" 
                             onClick={() => setPhoneCallModalOpen(true)}
-                            className="bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white shadow-lg shadow-rose-600/25 border-none font-semibold text-xs tracking-wide"
+                            className="bg-[#F61509] hover:bg-[#d91207] text-white shadow-lg shadow-red-600/30 border border-red-400/30 font-bold text-xs sm:text-sm tracking-wide rounded-xl px-5 py-2.5"
                         >
                             <PhoneCall className="w-4 h-4 mr-1.5" />
                             + Create Phone/SIM Incident
@@ -811,7 +816,7 @@ export default function IncidentTable({
                                 <h4 className="font-black text-sm text-slate-900 dark:text-white tracking-tight">
                                     Archived Incident Records
                                 </h4>
-                                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/5 font-mono">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/5 font-mono">
                                     <span>{recordsTotal} of {recordsOverallTotal}</span>
                                     {isRecordsFetching && (
                                         <Loader2 className="w-3 h-3 animate-spin text-rose-500" />
@@ -821,13 +826,13 @@ export default function IncidentTable({
 
                             <div className="flex items-center flex-wrap gap-2.5 w-full lg:w-auto">
                                 <div className="relative flex-1 sm:w-64 min-w-[200px]">
-                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                     <input
                                         type="text"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         placeholder="Search records..."
-                                        className="w-full text-xs pl-8 pr-14 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-500/40 focus:border-rose-500 transition-all"
+                                        className="w-full text-xs font-medium pl-8 pr-14 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-500/40 focus:border-rose-500 transition-all"
                                     />
                                     <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                                         {(isDebouncing || isRecordsFetching) && (
