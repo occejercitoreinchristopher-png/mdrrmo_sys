@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Barangay;
 use App\Models\HeatmapManualPin;
 use App\Models\HeatmapManualPinImage;
+use App\Models\HeatmapMitigationLog;
 use App\Models\Incident;
 use App\Models\IncidentImage;
 use App\Models\IncidentType;
 use App\Services\DynamicHeatmapRiskService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
@@ -44,11 +47,6 @@ class AccidentHeatmapController extends Controller
      */
     public function index(Request $request)
     {
-        $period = strtolower(trim((string) $request->input('period', 'all')));
-        if (! in_array($period, ['all', 'weekly', 'monthly', 'yearly'], true)) {
-            $period = 'all';
-        }
-
         $selectedYears = array_values(array_filter(
             array_map('intval', $this->parseMultiParam($request->input('years'))),
             fn($y) => $y >= 2000 && $y <= 2100
@@ -57,6 +55,16 @@ class AccidentHeatmapController extends Controller
             array_map('intval', $this->parseMultiParam($request->input('months'))),
             fn($m) => $m >= 1 && $m <= 12
         ));
+
+        $rawPeriod = strtolower(trim((string) $request->input('period', '')));
+        if ($rawPeriod === '') {
+            // Default operational baseline is Rolling 12 Months unless explicit historical year/month is passed
+            $period = (!empty($selectedYears) || !empty($selectedMonths)) ? 'all' : 'rolling_12m';
+        } elseif (in_array($rawPeriod, ['rolling_12m', 'all', 'weekly', 'monthly', 'yearly'], true)) {
+            $period = $rawPeriod;
+        } else {
+            $period = 'rolling_12m';
+        }
 
         $selectedBarangays = $this->parseMultiParam($request->input('barangays'));
         if (empty($selectedBarangays)) {
@@ -72,6 +80,13 @@ class AccidentHeatmapController extends Controller
         }
 
         $riskService = new DynamicHeatmapRiskService();
+        $assessmentWindow = $riskService->resolveAssessmentWindow($period, $selectedYears, $selectedMonths);
+        /** @var Carbon|null $windowStart */
+        $windowStart = $assessmentWindow['window_start'];
+        /** @var Carbon $referenceDate */
+        $referenceDate = $assessmentWindow['reference_date'];
+        $assessmentPeriodLabel = (string) $assessmentWindow['label'];
+
         $rawStatus = strtolower(trim((string) $request->input('status', '')));
         // Default dataset for dynamic risk classification is Resolved incidents
         $status = ($rawStatus === '' || $rawStatus === 'all') ? 'resolved' : $rawStatus;
@@ -123,20 +138,30 @@ class AccidentHeatmapController extends Controller
             $query->where('incident_status', $status);
         }
 
-        // Period preset filter (Weekly / Monthly / Yearly)
-        $applyTemporalFilter = function ($q) use ($period, $selectedYears, $selectedMonths) {
-            if ($period === 'weekly') {
-                $q->where('created_at', '>=', Carbon::now()->subDays(7)->startOfDay());
-            } elseif ($period === 'monthly') {
-                $q->where('created_at', '>=', Carbon::now()->subDays(30)->startOfDay());
-            } elseif ($period === 'yearly') {
-                $q->where('created_at', '>=', Carbon::now()->startOfYear());
-            }
-            if (! empty($selectedYears)) {
-                $q->whereIn(\Illuminate\Support\Facades\DB::raw('YEAR(created_at)'), $selectedYears);
-            }
-            if (! empty($selectedMonths)) {
-                $q->whereIn(\Illuminate\Support\Facades\DB::raw('MONTH(created_at)'), $selectedMonths);
+        // Portable temporal filter (works identically on MySQL & SQLite)
+        $applyTemporalFilter = function ($q) use ($windowStart, $referenceDate, $selectedYears, $selectedMonths) {
+            if (! empty($selectedYears) || ! empty($selectedMonths)) {
+                if (! empty($selectedYears)) {
+                    $q->where(function ($sub) use ($selectedYears) {
+                        foreach ($selectedYears as $yr) {
+                            $sub->orWhereYear('created_at', $yr);
+                        }
+                    });
+                }
+                if (! empty($selectedMonths)) {
+                    $q->where(function ($sub) use ($selectedMonths) {
+                        foreach ($selectedMonths as $mo) {
+                            $sub->orWhereMonth('created_at', $mo);
+                        }
+                    });
+                }
+                $q->where('created_at', '<=', $referenceDate);
+            } elseif ($windowStart !== null) {
+                $q->where('created_at', '>=', $windowStart)
+                  ->where('created_at', '<=', $referenceDate);
+            } else {
+                // All Time (Historical): include all records up to referenceDate
+                $q->where('created_at', '<=', $referenceDate);
             }
         };
 
@@ -584,13 +609,32 @@ class AccidentHeatmapController extends Controller
             ->sortByDesc(fn($item) => $item['created_at'] ?? '')
             ->values();
 
-        // 1. Calculate Ranked Hotspots using existing 20m spatial clustering + Dynamic Time-Decay Risk Scoring
-        //    Adaptive thresholds:
-        //    - All / Multiple Emergency Types: 0 No Incidents | <2.5 Low | 2.5-<4.5 Mod | 4.5-<8.5 Mod-High | >=8.5 High
-        //    - 1 Specific Emergency Type:      0 No Incidents | <1.5 Low | 1.5-<2.5 Mod | 2.5-<3.5 Mod-High | >=3.5 High
+        // 1. Calculate Ranked Hotspots using existing 20m spatial clustering + Adaptive Percentage-Based Dynamic Risk Scoring (0-100%)
         $isSpecificSingleType = count($selectedEmergencyTypes) === 1;
-        $referenceDate = $riskService->resolveReferenceDate($period, $selectedYears, $selectedMonths);
-        $hotspots = $this->calculateClusters20m($combinedRecords, $minThreshold, $isSpecificSingleType, $referenceDate, $riskService);
+        $specificTypeName = null;
+        if ($isSpecificSingleType) {
+            if (!empty($selectedTypeIds)) {
+                $specificTypeName = IncidentType::where('id', $selectedTypeIds[0])->value('incident_type_name');
+            } elseif (!empty($selectedCustomTypes)) {
+                $specificTypeName = ucwords($selectedCustomTypes[0]);
+            }
+        }
+
+        $clusterMeta = [];
+        $hotspots = $this->calculateClusters20m(
+            $combinedRecords,
+            $minThreshold,
+            $isSpecificSingleType,
+            $referenceDate,
+            $riskService,
+            $windowStart,
+            $assessmentPeriodLabel,
+            $period,
+            $selectedYears,
+            $selectedMonths,
+            $specificTypeName,
+            $clusterMeta
+        );
 
         // 2. Calculate Analytics Data
         $analytics = $this->calculateAnalytics($combinedRecords, $filteredIncidents);
@@ -614,13 +658,17 @@ class AccidentHeatmapController extends Controller
             ->values()
             ->all();
 
+        $yearExtractExpr = DB::connection()->getDriverName() === 'sqlite'
+            ? "DISTINCT CAST(strftime('%Y', created_at) AS INTEGER) as yr"
+            : 'DISTINCT YEAR(created_at) as yr';
+
         $incidentYears = Incident::where('is_prank', false)
             ->whereNotIn('incident_status', ['cancelled', 'rejected'])
-            ->selectRaw('DISTINCT YEAR(created_at) as yr')
+            ->selectRaw($yearExtractExpr)
             ->pluck('yr')
             ->filter()
             ->map(fn($y) => (int) $y);
-        $manualYears = HeatmapManualPin::selectRaw('DISTINCT YEAR(created_at) as yr')
+        $manualYears = HeatmapManualPin::selectRaw($yearExtractExpr)
             ->pluck('yr')
             ->filter()
             ->map(fn($y) => (int) $y);
@@ -654,6 +702,58 @@ class AccidentHeatmapController extends Controller
             }
         }
 
+        // 5. Load Mitigation / Intervention Logs with read-only before-vs-after incident trend evaluation
+        //    (Strictly informational — NEVER reduces any hotspot's calculated risk score)
+        $mitigations = $this->buildMitigationLogsPayload($selectedBarangays);
+
+        // 6. Build live dynamic risk legend payload (adaptive thresholds + real-time hotspot tier counts)
+        $zeroIncidentBarangaysCount = 0;
+        $targetBarangays = !empty($selectedBarangays) ? $selectedBarangays : Incident::OPOL_BARANGAYS;
+        foreach ($targetBarangays as $bTarget) {
+            $normTarget = preg_replace('/[^a-z0-9]/', '', strtolower((string) $bTarget));
+            $cnt = 0;
+            foreach ($barangayIncidentCounts as $k => $v) {
+                if (preg_replace('/[^a-z0-9]/', '', strtolower($k)) === $normTarget) {
+                    $cnt = (int) $v;
+                    break;
+                }
+            }
+            if ($cnt === 0) {
+                $zeroIncidentBarangaysCount++;
+            }
+        }
+
+        $activeProfile = $clusterMeta['profile'] ?? $riskService->resolveAdaptiveProfile(
+            $period,
+            $isSpecificSingleType,
+            $selectedYears,
+            $selectedMonths,
+            [],
+            $specificTypeName
+        );
+        $activeTierCounts = $clusterMeta['tier_counts'] ?? [
+            'high' => 0,
+            'moderate_high' => 0,
+            'moderate' => 0,
+            'low' => 0,
+            'no_incidents' => 0,
+            'total_hotspots' => 0,
+        ];
+        $activeTierAvgScores = $clusterMeta['tier_avg_scores'] ?? [
+            'high' => 0.0,
+            'moderate_high' => 0.0,
+            'moderate' => 0.0,
+            'low' => 0.0,
+            'no_incidents' => 0.0,
+        ];
+        $adaptiveRiskService = $riskService->withAdaptiveProfile($activeProfile);
+        $riskLegend = $adaptiveRiskService->buildLegendPayload(
+            $activeProfile,
+            $activeTierCounts,
+            $zeroIncidentBarangaysCount,
+            $activeTierAvgScores
+        );
+
         return Inertia::render('shared/AccidentHeatmapView', [
             'incidents' => $combinedRecords,
             'hotspots' => $hotspots,
@@ -674,6 +774,18 @@ class AccidentHeatmapController extends Controller
                 'status' => $status,
                 'min_threshold' => $minThreshold,
             ],
+            'assessmentPeriod' => [
+                'period' => $assessmentWindow['period'],
+                'label' => $assessmentPeriodLabel,
+                'window_start' => $windowStart?->toIso8601String(),
+                'reference_date' => $referenceDate->toIso8601String(),
+                'is_rolling_baseline' => (bool) $assessmentWindow['is_rolling_baseline'],
+                'is_historical_mode' => (bool) $assessmentWindow['is_historical_mode'],
+            ],
+            'riskConfig' => $adaptiveRiskService->getPublicConfig(),
+            'riskLegend' => $riskLegend,
+            'mitigations' => $mitigations,
+            'interventionTypes' => HeatmapMitigationLog::INTERVENTION_TYPES,
             'totalIncidentsCount' => $combinedRecords->count(),
             'validCoordinatesCount' => $combinedRecords->where('has_coords', true)->count(),
             'missingCoordinatesCount' => $combinedRecords->where('has_coords', false)->count(),
@@ -881,6 +993,290 @@ class AccidentHeatmapController extends Controller
     }
 
     /**
+     * Store a new Mitigation / Risk-Reduction Intervention Log record.
+     *
+     * IMPORTANT: Recording an intervention NEVER alters or artificially lowers
+     * any hotspot's calculated risk score.
+     */
+    public function storeMitigation(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'hotspot_key' => ['nullable', 'string', 'max:100'],
+            'location_name' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'barangay_id' => ['nullable', 'integer', 'exists:barangays,id'],
+            'barangay_name' => ['nullable', 'string', 'max:100'],
+            'intervention_type' => ['required', 'string', 'max:100'],
+            'implementation_date' => ['required', 'date'],
+            'completion_date' => ['nullable', 'date', 'after_or_equal:implementation_date'],
+            'responsible_office' => ['required', 'string', 'max:150'],
+            'status' => ['required', 'string', 'in:' . implode(',', HeatmapMitigationLog::STATUSES)],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $barangayId = $validated['barangay_id'] ?? null;
+        if (empty($barangayId)) {
+            $barangayName = trim((string) ($validated['barangay_name'] ?? ''));
+            if ($barangayName === '' && isset($validated['latitude'], $validated['longitude'])) {
+                $barangayName = Incident::resolveBarangayFromCoordinates(
+                    (float) $validated['latitude'],
+                    (float) $validated['longitude']
+                ) ?? '';
+            }
+            if ($barangayName !== '') {
+                $clean = trim(preg_replace('/^(brgy\.?|barangay)\s*/i', '', $barangayName));
+                $norm = strtolower(preg_replace('/[^a-z0-9]/', '', $clean));
+                $matched = Barangay::all()->first(
+                    fn ($b) => strtolower(preg_replace('/[^a-z0-9]/', '', $b->barangay_name)) === $norm
+                );
+                $barangayId = $matched?->id;
+            }
+        }
+
+        $mitigation = HeatmapMitigationLog::create([
+            'title' => trim($validated['title']),
+            'description' => isset($validated['description']) && trim($validated['description']) !== ''
+                ? trim($validated['description'])
+                : null,
+            'hotspot_key' => isset($validated['hotspot_key']) && trim($validated['hotspot_key']) !== ''
+                ? trim($validated['hotspot_key'])
+                : null,
+            'location_name' => isset($validated['location_name']) && trim($validated['location_name']) !== ''
+                ? trim($validated['location_name'])
+                : null,
+            'latitude' => isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+            'longitude' => isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+            'barangay_id' => $barangayId,
+            'intervention_type' => trim($validated['intervention_type']),
+            'implementation_date' => $validated['implementation_date'],
+            'completion_date' => $validated['completion_date'] ?? null,
+            'responsible_office' => trim($validated['responsible_office']),
+            'status' => $validated['status'],
+            'remarks' => isset($validated['remarks']) && trim($validated['remarks']) !== ''
+                ? trim($validated['remarks'])
+                : null,
+            'created_by' => auth()->id(),
+        ]);
+
+        $mitigation->load(['barangay', 'creator']);
+        $payload = $this->formatMitigationWithTrends($mitigation, $this->fetchQualifyingIncidentsForTrends());
+
+        return response()->json([
+            'message' => 'Mitigation intervention logged successfully.',
+            'mitigation' => $payload,
+        ], 201);
+    }
+
+    /**
+     * Update an existing Mitigation / Intervention Log record (status, completion date, remarks, details).
+     */
+    public function updateMitigation(Request $request, HeatmapMitigationLog $mitigation)
+    {
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'intervention_type' => ['sometimes', 'required', 'string', 'max:100'],
+            'implementation_date' => ['sometimes', 'required', 'date'],
+            'completion_date' => ['nullable', 'date'],
+            'responsible_office' => ['sometimes', 'required', 'string', 'max:150'],
+            'status' => ['sometimes', 'required', 'string', 'in:' . implode(',', HeatmapMitigationLog::STATUSES)],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $mitigation->fill($validated);
+        $mitigation->save();
+        $mitigation->load(['barangay', 'creator']);
+
+        $payload = $this->formatMitigationWithTrends($mitigation, $this->fetchQualifyingIncidentsForTrends());
+
+        return response()->json([
+            'message' => 'Mitigation intervention updated successfully.',
+            'mitigation' => $payload,
+        ]);
+    }
+
+    /**
+     * Remove a Mitigation / Intervention Log record.
+     */
+    public function destroyMitigation(HeatmapMitigationLog $mitigation)
+    {
+        $mitigation->delete();
+
+        return response()->json([
+            'message' => 'Mitigation intervention deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Fetch qualifying resolved incidents once for read-only before-vs-after intervention trend evaluation.
+     */
+    protected function fetchQualifyingIncidentsForTrends(): array
+    {
+        $rows = Incident::with(['locationCode.barangay', 'resident.residentProfile.barangay'])
+            ->where('is_prank', false)
+            ->where('incident_status', 'resolved')
+            ->get();
+
+        $list = [];
+        foreach ($rows as $inc) {
+            if (! $inc->created_at) {
+                continue;
+            }
+            $list[] = [
+                'id' => $inc->id,
+                'lat' => $inc->incident_latitude !== null ? (float) $inc->incident_latitude : null,
+                'lng' => $inc->incident_longitude !== null ? (float) $inc->incident_longitude : null,
+                'barangay_norm' => preg_replace('/[^a-z0-9]/', '', strtolower((string) ($inc->barangay ?? ''))),
+                'created_at' => $inc->created_at->copy(),
+            ];
+        }
+
+        return $list;
+    }
+
+    /**
+     * Build formatted Mitigation / Intervention Logs with read-only before-vs-after incident trend evaluation.
+     */
+    protected function buildMitigationLogsPayload(array $selectedBarangays = []): array
+    {
+        if (! Schema::hasTable('heatmap_mitigation_logs')) {
+            return [];
+        }
+
+        $logs = HeatmapMitigationLog::with(['barangay', 'creator'])
+            ->orderByDesc('implementation_date')
+            ->orderByDesc('id')
+            ->get();
+
+        if (! empty($selectedBarangays)) {
+            $targets = array_map(
+                fn ($b) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $b)),
+                $selectedBarangays
+            );
+            $logs = $logs->filter(function ($log) use ($targets) {
+                $bName = $log->barangay?->barangay_name;
+                if (! $bName) {
+                    return false;
+                }
+                return in_array(preg_replace('/[^a-z0-9]/', '', strtolower($bName)), $targets, true);
+            })->values();
+        }
+
+        if ($logs->isEmpty()) {
+            return [];
+        }
+
+        $qualifyingIncidents = $this->fetchQualifyingIncidentsForTrends();
+
+        return $logs
+            ->map(fn ($log) => $this->formatMitigationWithTrends($log, $qualifyingIncidents))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Format a single HeatmapMitigationLog with before-vs-after incident counts (180-day comparison & all-time).
+     */
+    protected function formatMitigationWithTrends(HeatmapMitigationLog $log, array $qualifyingIncidents): array
+    {
+        $now = Carbon::now();
+        $implDate = $log->implementation_date
+            ? Carbon::parse($log->implementation_date)->startOfDay()
+            : $now->copy()->startOfDay();
+        $beforeWindowStart = $implDate->copy()->subDays(180);
+        $afterWindowEnd = $implDate->copy()->addDays(180)->min($now);
+
+        $hasCoords = $log->latitude !== null && $log->longitude !== null
+            && (abs($log->latitude) > 0.000001 || abs($log->longitude) > 0.000001);
+        $barangayNorm = preg_replace('/[^a-z0-9]/', '', strtolower((string) ($log->barangay?->barangay_name ?? '')));
+        $radiusMeters = 50.0;
+
+        $before180 = 0;
+        $after180 = 0;
+        $beforeTotal = 0;
+        $afterTotal = 0;
+
+        foreach ($qualifyingIncidents as $inc) {
+            $matchesArea = false;
+            if ($hasCoords && $inc['lat'] !== null && $inc['lng'] !== null) {
+                $dist = $this->haversineDistanceMeters($log->latitude, $log->longitude, $inc['lat'], $inc['lng']);
+                if ($dist <= $radiusMeters) {
+                    $matchesArea = true;
+                }
+            } elseif ($barangayNorm !== '' && $inc['barangay_norm'] === $barangayNorm) {
+                $matchesArea = true;
+            }
+
+            if (! $matchesArea) {
+                continue;
+            }
+
+            /** @var Carbon $incDate */
+            $incDate = $inc['created_at'];
+            if ($incDate->lt($implDate)) {
+                $beforeTotal++;
+                if ($incDate->gte($beforeWindowStart)) {
+                    $before180++;
+                }
+            } else {
+                $afterTotal++;
+                if ($incDate->lte($afterWindowEnd)) {
+                    $after180++;
+                }
+            }
+        }
+
+        if ($implDate->gt($now)) {
+            $trendStatus = 'pending_implementation';
+        } elseif ($after180 < $before180) {
+            $trendStatus = 'decreased';
+        } elseif ($after180 > $before180) {
+            $trendStatus = 'increased';
+        } else {
+            $trendStatus = 'unchanged';
+        }
+
+        $changePercent = $before180 > 0
+            ? round((($after180 - $before180) / $before180) * 100, 1)
+            : null;
+
+        return [
+            'id' => $log->id,
+            'title' => $log->title,
+            'description' => $log->description,
+            'hotspot_key' => $log->hotspot_key,
+            'location_name' => $log->location_name,
+            'latitude' => $log->latitude,
+            'longitude' => $log->longitude,
+            'barangay_id' => $log->barangay_id,
+            'barangay_name' => $log->barangay?->barangay_name ?? null,
+            'intervention_type' => $log->intervention_type,
+            'implementation_date' => $log->implementation_date?->format('Y-m-d'),
+            'implementation_date_formatted' => $log->implementation_date?->format('M d, Y'),
+            'completion_date' => $log->completion_date?->format('Y-m-d'),
+            'completion_date_formatted' => $log->completion_date?->format('M d, Y'),
+            'responsible_office' => $log->responsible_office,
+            'status' => $log->status,
+            'remarks' => $log->remarks,
+            'created_by_name' => $log->creator?->name ?? 'MDRRMO Personnel',
+            'created_at' => $log->created_at?->toIso8601String(),
+            'evaluation' => [
+                'scope' => $hasCoords ? 'Hotspot vicinity (50m radius)' : 'Barangay-level',
+                'window_days' => 180,
+                'incidents_before_180d' => $before180,
+                'incidents_after_180d' => $after180,
+                'incidents_before_total' => $beforeTotal,
+                'incidents_after_total' => $afterTotal,
+                'change_percent' => $changePercent,
+                'trend_status' => $trendStatus,
+            ],
+        ];
+    }
+
+    /**
      * Toggle and persist the Black & White (grayscale) display preference for a single incident photo.
      */
     public function toggleImageGrayscale(Request $request, IncidentImage $incidentImage)
@@ -1014,11 +1410,19 @@ class AccidentHeatmapController extends Controller
         $minThreshold = 1,
         bool $isSpecificType = false,
         ?Carbon $referenceDate = null,
-        ?DynamicHeatmapRiskService $riskService = null
+        ?DynamicHeatmapRiskService $riskService = null,
+        ?Carbon $windowStart = null,
+        ?string $assessmentPeriodLabel = null,
+        string $period = 'rolling_12m',
+        array $selectedYears = [],
+        array $selectedMonths = [],
+        ?string $specificTypeName = null,
+        array &$meta = []
     ): array {
         $riskService = $riskService ?? new DynamicHeatmapRiskService();
         $referenceDate = $referenceDate ?? Carbon::now();
-        $circleRadiusMeters = 20.0;
+        $circleRadiusMeters = (float) config('heatmap.clustering.radius_meters', self::CLUSTER_CIRCLE_RADIUS_METERS);
+        $minOverlapRatio = (float) config('heatmap.clustering.min_overlap_ratio', self::CLUSTER_MIN_OVERLAP_RATIO);
         $nonOverlapMeters = $circleRadiusMeters * 2.0; // 40m: prevents two 20m-radius circles from overlapping
 
         // 1. Filter incidents with valid geographical coordinates (polygons rendered as enclosed areas, not point pins)
@@ -1061,7 +1465,7 @@ class AccidentHeatmapController extends Controller
                     if ($dist < $minClusterDist) {
                         $minClusterDist = $dist;
                     }
-                    $overlap = $this->calculateCircleOverlapRatio($dist, $circleRadiusMeters, $circleRadiusMeters, self::CLUSTER_MIN_OVERLAP_RATIO);
+                    $overlap = $this->calculateCircleOverlapRatio($dist, $circleRadiusMeters, $circleRadiusMeters, $minOverlapRatio);
                     if ($overlap['should_merge']) {
                         $canMergeWithCluster = true;
                         break;
@@ -1225,22 +1629,104 @@ class AccidentHeatmapController extends Controller
 
         $clusters = $chronoClusters;
 
-        // 4. Process clusters using Dynamic Time-Decay Risk Classification (preserving existing 20m spatial clusters)
+        // 4. Two-Pass Adaptive Percentage-Based Dynamic Risk Scoring (preserving existing 20m spatial clusters)
+        //    Pass 1: Collect time-decayed weighted scores & resolved incident counts across all filtered clusters.
+        $baseProfile = $riskService->resolveAdaptiveProfile(
+            $period,
+            $isSpecificType,
+            $selectedYears,
+            $selectedMonths,
+            [],
+            $specificTypeName
+        );
+        $preliminaryService = $riskService->withAdaptiveProfile($baseProfile);
+
+        $datasetBaseScores = [];
+        $datasetWeightedScores = [];
+        $filteredResolvedTotal = 0;
+        foreach ($clusters as $cItem) {
+            $preEval = $preliminaryService->evaluateClusterRisk(
+                $cItem['incidents'],
+                $referenceDate,
+                $windowStart,
+                $assessmentPeriodLabel
+            );
+            if ($preEval['raw_resolved_count'] > 0 && $preEval['raw_weighted_score'] > 0.0) {
+                $filteredResolvedTotal += (int) $preEval['raw_resolved_count'];
+                $datasetWeightedScores[] = (float) $preEval['raw_weighted_score'];
+                $datasetBaseScores[] = (float) $preEval['raw_base_risk_score_percent'];
+            }
+        }
+
+        //    Pass 2: Adapt BOTH scale_factor and percentage cutoffs directly to the filtered resolved incidents
+        //    (Weekly / Monthly / Yearly / Rolling 12M / All Time / Type / Barangay) & tally live tier counts.
+        $adaptiveProfile = $riskService->resolveAdaptiveProfile(
+            $period,
+            $isSpecificType,
+            $selectedYears,
+            $selectedMonths,
+            $datasetBaseScores,
+            $specificTypeName,
+            $datasetWeightedScores,
+            $filteredResolvedTotal
+        );
+        $adaptiveService = $riskService->withAdaptiveProfile($adaptiveProfile);
+
+        $tierCounts = [
+            'high' => 0,
+            'moderate_high' => 0,
+            'moderate' => 0,
+            'low' => 0,
+            'no_incidents' => 0,
+            'total_hotspots' => 0,
+        ];
+        $tierScoreSums = [
+            'high' => 0.0,
+            'moderate_high' => 0.0,
+            'moderate' => 0.0,
+            'low' => 0.0,
+        ];
+
         $processed = [];
         foreach ($clusters as $c) {
             // Sort contained incidents newest-first for UI inspection
             usort($c['incidents'], fn($a, $b) => $b['id'] <=> $a['id']);
             $c['incident_ids'] = array_column($c['incidents'], 'id');
 
-            // Evaluate Dynamic Time-Decay Risk strictly from qualifying Resolved incidents in this cluster
-            $risk = $riskService->evaluateClusterRisk($c['incidents'], $referenceDate, $isSpecificType);
+            // Evaluate Percentage-Based Dynamic Risk strictly from qualifying Resolved incidents in this cluster
+            $risk = $adaptiveService->evaluateClusterRisk(
+                $c['incidents'],
+                $referenceDate,
+                $windowStart,
+                $assessmentPeriodLabel
+            );
 
             $rawResolvedCount = (int) $risk['raw_resolved_count'];
-            $dynamicRiskScore = (float) $risk['dynamic_risk_score'];
+            $weightedIncidentScore = (float) $risk['weighted_incident_score'];
+            $riskScorePercent = (float) $risk['risk_score_percent'];
+            $rawRiskScorePercent = (float) $risk['raw_risk_score_percent'];
             $countRank = (int) $risk['count_rank'];
             $priorityRank = (int) $risk['priority_rank'];
             $effectiveRank = (int) $risk['effective_rank'];
             $riskLevel = (string) $risk['risk_level'];
+
+            // Tally live tier counts & accumulate raw percentage scores per tier across all active hotspots
+            $tierCounts['total_hotspots']++;
+            if ($effectiveRank >= 4) {
+                $tierCounts['high']++;
+                $tierScoreSums['high'] += $rawRiskScorePercent;
+            } elseif ($effectiveRank === 3) {
+                $tierCounts['moderate_high']++;
+                $tierScoreSums['moderate_high'] += $rawRiskScorePercent;
+            } elseif ($effectiveRank === 2) {
+                $tierCounts['moderate']++;
+                $tierScoreSums['moderate'] += $rawRiskScorePercent;
+            } elseif ($effectiveRank === 1) {
+                $tierCounts['low']++;
+                $tierScoreSums['low'] += $rawRiskScorePercent;
+            } else {
+                $tierCounts['no_incidents']++;
+            }
 
             // Compute dominant emergency type & unique type list for mixed clusters
             $qualifyingTypes = [];
@@ -1255,8 +1741,18 @@ class AccidentHeatmapController extends Controller
             $mostCommonType = !empty($typeCounts) ? array_key_first($typeCounts) : 'General Emergency';
 
             $c['raw_resolved_count'] = $rawResolvedCount;
+            $c['actual_incident_count'] = $rawResolvedCount;
             $c['incident_count'] = $rawResolvedCount;
-            $c['dynamic_risk_score'] = $dynamicRiskScore;
+            $c['weighted_incident_score'] = $weightedIncidentScore;
+            $c['dynamic_risk_score'] = $weightedIncidentScore;
+            $c['raw_weighted_score'] = (float) $risk['raw_weighted_score'];
+            $c['base_risk_score_percent'] = (float) $risk['base_risk_score_percent'];
+            $c['priority_floor_percent'] = (float) $risk['priority_floor_percent'];
+            $c['priority_escalated'] = (bool) $risk['priority_escalated'];
+            $c['priority_floor_source'] = $risk['priority_floor_source'];
+            $c['highest_priority'] = (string) $risk['highest_priority'];
+            $c['raw_risk_score_percent'] = $rawRiskScorePercent;
+            $c['risk_score_percent'] = $riskScorePercent;
             $c['count_rank'] = $countRank;
             $c['priority_rank'] = $priorityRank;
             $c['effective_rank'] = $effectiveRank;
@@ -1268,15 +1764,19 @@ class AccidentHeatmapController extends Controller
             $c['intensity_class'] = $risk['intensity_class'];
             $c['badge_text'] = $risk['badge_text'];
             $c['reference_date'] = $risk['reference_date'];
+            $c['assessment_period'] = $risk['assessment_period'];
             $c['incident_type'] = $mostCommonType;
             $c['most_common_type'] = $mostCommonType;
+            $c['dominant_emergency_type'] = $mostCommonType;
             $c['unique_types'] = array_keys($typeCounts);
-            $c['radius_meters'] = 20;
+            $c['radius_meters'] = (int) round($circleRadiusMeters);
 
-            // Filter by dynamic effective risk rank
+            // Filter by percentage-based effective risk tier
             $meetsThreshold = true;
             $fStr = strtolower(trim((string) $minThreshold));
-            if ($fStr === 'low') {
+            if ($fStr === 'no_incidents') {
+                $meetsThreshold = $effectiveRank === 0;
+            } elseif ($fStr === 'low') {
                 $meetsThreshold = $effectiveRank === 1;
             } elseif ($fStr === 'moderate_only') {
                 $meetsThreshold = $effectiveRank === 2;
@@ -1315,27 +1815,47 @@ class AccidentHeatmapController extends Controller
             }
         }
 
-        // 4. Sort strictly by final effective risk rank DESC (High -> Mod-High -> Moderate -> Low -> No Incidents),
-        //    then by higher Dynamic Weighted Risk Score DESC.
+        // 4. Sort strictly by Percentage Risk Score DESC (full precision),
+        //    secondary sort by Actual Incident Count DESC, tertiary by Weighted Score DESC.
         usort($processed, function ($a, $b) {
-            $rankDiff = ((int) ($b['effective_rank'] ?? 0)) <=> ((int) ($a['effective_rank'] ?? 0));
-            if ($rankDiff !== 0) {
-                return $rankDiff;
+            $pctDiff = ((float) ($b['raw_risk_score_percent'] ?? 0.0)) <=> ((float) ($a['raw_risk_score_percent'] ?? 0.0));
+            if ($pctDiff !== 0) {
+                return $pctDiff;
             }
-            $scoreDiff = ((float) ($b['dynamic_risk_score'] ?? 0.0)) <=> ((float) ($a['dynamic_risk_score'] ?? 0.0));
-            if (abs($scoreDiff) > 0.0001) {
-                return $scoreDiff > 0 ? 1 : -1;
+            $countDiff = ((int) ($b['raw_resolved_count'] ?? 0)) <=> ((int) ($a['raw_resolved_count'] ?? 0));
+            if ($countDiff !== 0) {
+                return $countDiff;
             }
-            return ((int) ($b['raw_resolved_count'] ?? 0)) <=> ((int) ($a['raw_resolved_count'] ?? 0));
+            $weightDiff = ((float) ($b['raw_weighted_score'] ?? 0.0)) <=> ((float) ($a['raw_weighted_score'] ?? 0.0));
+            if ($weightDiff !== 0) {
+                return $weightDiff;
+            }
+            return (max($b['incident_ids'] ?: [0])) <=> (max($a['incident_ids'] ?: [0]));
         });
 
-        // 5. Assign numerical rank
+        // 5. Assign numerical rank and canonical hotspot identifier (HOTSPOT #01, etc.)
         $ranked = [];
         $currentRank = 1;
         foreach ($processed as $item) {
-            $item['rank'] = $currentRank++;
+            $item['rank'] = $currentRank;
+            $item['hotspot_code'] = sprintf('HOTSPOT #%02d', $currentRank);
+            $currentRank++;
             $ranked[] = $item;
         }
+
+        $tierAvgScores = [
+            'high' => $tierCounts['high'] > 0 ? round($tierScoreSums['high'] / $tierCounts['high'], 1) : 0.0,
+            'moderate_high' => $tierCounts['moderate_high'] > 0 ? round($tierScoreSums['moderate_high'] / $tierCounts['moderate_high'], 1) : 0.0,
+            'moderate' => $tierCounts['moderate'] > 0 ? round($tierScoreSums['moderate'] / $tierCounts['moderate'], 1) : 0.0,
+            'low' => $tierCounts['low'] > 0 ? round($tierScoreSums['low'] / $tierCounts['low'], 1) : 0.0,
+            'no_incidents' => 0.0,
+        ];
+
+        $meta = [
+            'profile' => $adaptiveProfile,
+            'tier_counts' => $tierCounts,
+            'tier_avg_scores' => $tierAvgScores,
+        ];
 
         return $ranked;
     }

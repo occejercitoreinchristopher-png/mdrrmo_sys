@@ -25,10 +25,13 @@ class RecalculateHeatmapRiskCommand extends Command
         $snapshot = $riskService->runDailyRecalculation();
 
         $this->info(sprintf(
-            'Heatmap dynamic time-decay risk recalculated at %s (%d qualifying resolved incidents, aggregate weighted score: %.2f).',
+            'Heatmap percentage-based dynamic risk recalculated at %s [%s] (%d qualifying resolved incidents, aggregate weighted score: %.2f, half-life: %.0fd, scale: %.1f).',
             $snapshot['recalculated_at'],
+            $snapshot['assessment_period'] ?? 'Rolling 12 Months',
             $snapshot['qualifying_resolved_incidents'],
-            $snapshot['aggregate_weighted_score']
+            $snapshot['aggregate_weighted_score'],
+            $snapshot['half_life_days'] ?? 180,
+            $snapshot['scale_factor'] ?? 5.0
         ));
 
         return self::SUCCESS;

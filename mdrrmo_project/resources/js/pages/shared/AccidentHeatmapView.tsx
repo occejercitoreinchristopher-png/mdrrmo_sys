@@ -10,6 +10,10 @@ import PageHeader from '@/shared/components/PageHeader';
 import { printPatientCareRecord } from '@/dispatcher/utils/printPatientCareRecord';
 import MultiSelectFilterCombobox from '@/dispatcher/components/Incidents/MultiSelectFilterCombobox';
 import ManualPinModal, { getRiskColorHex } from '@/shared/components/ManualPinModal';
+import MitigationLogModal, {
+    type MitigationLogRecord,
+    type MitigationPrefill,
+} from '@/shared/components/MitigationLogModal';
 import { OPOL_LANDMARKS } from '@/dispatcher/data/opolLandmarks';
 import { useAppearance } from '@/shared/contexts/ThemeContext';
 import Map, { Source, Layer, Marker, type MapRef } from 'react-map-gl/mapbox';
@@ -62,6 +66,7 @@ import {
     Plus,
     Trash2,
     Shapes,
+    ClipboardList,
 } from 'lucide-react';
 import {
     OFFICIAL_EMERGENCY_TYPES,
@@ -157,6 +162,7 @@ interface IncidentRecord {
 interface HotspotRecord {
     cluster_key: string;
     cluster_id?: string;
+    hotspot_code?: string;
     latitude: number;
     longitude: number;
     visual_latitude?: number;
@@ -170,13 +176,25 @@ interface HotspotRecord {
     unique_types?: string[];
     incident_count: number;
     raw_resolved_count?: number;
+    actual_incident_count?: number;
+    weighted_incident_score?: number;
     dynamic_risk_score?: number;
+    raw_weighted_score?: number;
+    base_risk_score_percent?: number;
+    priority_floor_percent?: number;
+    priority_escalated?: boolean;
+    priority_floor_source?: string | null;
+    highest_priority?: string;
+    raw_risk_score_percent?: number;
+    risk_score_percent?: number;
     count_rank?: number;
     priority_rank?: number;
     effective_rank?: number;
     risk_level?: string;
     reference_date?: string;
+    assessment_period?: string;
     most_common_type: string;
+    dominant_emergency_type?: string;
     classification?: string;
     intensity: 'Critical' | 'High' | 'Moderate';
     intensity_class: 'critical' | 'high' | 'moderate';
@@ -202,6 +220,7 @@ interface HotspotRecord {
     latest_incident_timestamp?: number;
     earliest_incident_timestamp?: number;
     earliest_incident_id?: number;
+    is_manual?: boolean;
 }
 
 interface AnalyticsData {
@@ -239,6 +258,74 @@ interface AccidentHeatmapProps {
         status?: string;
         min_threshold?: number | string;
     };
+    assessmentPeriod?: {
+        period: string;
+        label: string;
+        window_start?: string | null;
+        reference_date?: string;
+        is_rolling_baseline?: boolean;
+        is_historical_mode?: boolean;
+    };
+    riskConfig?: {
+        rolling_window_months?: number;
+        half_life_days?: number;
+        scale_factor?: number;
+        priority_escalation?: {
+            enabled?: boolean;
+            recency_days?: number;
+            floors?: Record<string, number>;
+        };
+        thresholds?: {
+            low_max?: number;
+            moderate_max?: number;
+            moderate_high_max?: number;
+            high_max?: number;
+        };
+        colors?: Record<string, string>;
+    };
+    riskLegend?: {
+        profile_label: string;
+        period_key: string;
+        is_specific_single_type: boolean;
+        is_data_adapted: boolean;
+        dataset_sample_size: number;
+        filtered_resolved_count?: number;
+        scale_factor: number;
+        half_life_days: number;
+        thresholds: {
+            low_max: number;
+            moderate_max: number;
+            moderate_high_max: number;
+            high_max: number;
+        };
+        tier_counts: {
+            high: number;
+            moderate_high: number;
+            moderate: number;
+            low: number;
+            no_incidents: number;
+            zero_incident_barangays: number;
+            total_hotspots: number;
+        };
+        tier_avg_scores?: {
+            high: number;
+            moderate_high: number;
+            moderate: number;
+            low: number;
+            no_incidents: number;
+        };
+        tiers: Array<{
+            key: string;
+            label: string;
+            range_label: string;
+            threshold_label?: string;
+            avg_score_percent?: number;
+            color: string;
+            count: number;
+        }>;
+    };
+    mitigations?: MitigationLogRecord[];
+    interventionTypes?: string[];
     totalIncidentsCount?: number;
     validCoordinatesCount?: number;
     missingCoordinatesCount?: number;
@@ -639,6 +726,11 @@ export default function AccidentHeatmapView({
     availableYears = [],
     opolBarangays = [],
     filters = {},
+    assessmentPeriod,
+    riskConfig,
+    riskLegend,
+    mitigations = [],
+    interventionTypes = [],
     totalIncidentsCount = 0,
     validCoordinatesCount = 0,
     missingCoordinatesCount = 0,
@@ -653,8 +745,8 @@ export default function AccidentHeatmapView({
     const { theme } = useAppearance();
     const isDark = theme === 'dark';
 
-    // Multi-Select Filter states
-    const [selectedPeriod, setSelectedPeriod] = useState<string>(filters.period || 'all');
+    // Multi-Select Filter states (Rolling 12 Months is default operational baseline)
+    const [selectedPeriod, setSelectedPeriod] = useState<string>(filters.period || 'rolling_12m');
     const [selectedYears, setSelectedYears] = useState<string[]>(filters.years || []);
     const [selectedMonths, setSelectedMonths] = useState<string[]>(filters.months || []);
     const [selectedBarangays, setSelectedBarangays] = useState<string[]>(filters.barangays || []);
@@ -662,12 +754,80 @@ export default function AccidentHeatmapView({
     const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || 'resolved');
     const [minThreshold, setMinThreshold] = useState<number | string>(filters.min_threshold ?? 1);
     // Configurable Smart Cluster Parameters (Adjustable 20m radius & 30% overlap ratio)
-    const [clusterRadiusMeters, setClusterRadiusMeters] = useState<number>(DEFAULT_CLUSTER_CIRCLE_RADIUS_METERS);
-    const [clusterOverlapRatio, setClusterOverlapRatio] = useState<number>(DEFAULT_CLUSTER_MIN_OVERLAP_RATIO);
-    // Configurable Polygon-to-Circle Coverage Threshold (Default: 60% / 0.60 geographical coverage)
-    const [polygonCircleCoverageThreshold, setPolygonCircleCoverageThreshold] = useState<number>(DEFAULT_POLYGON_CIRCLE_MERGE_THRESHOLD);
+    const [clusterRadiusMeters] = useState<number>(DEFAULT_CLUSTER_CIRCLE_RADIUS_METERS);
+    const [polygonCircleCoverageThreshold] = useState<number>(DEFAULT_POLYGON_CIRCLE_MERGE_THRESHOLD);
     const [isManualModalOpen, setIsManualModalOpen] = useState(false);
     const [manualModalCenter, setManualModalCenter] = useState<{ latitude: number; longitude: number; zoom: number } | null>(null);
+    const [isMitigationModalOpen, setIsMitigationModalOpen] = useState(false);
+    const [mitigationPrefill, setMitigationPrefill] = useState<MitigationPrefill | null>(null);
+    const [localMitigations, setLocalMitigations] = useState<MitigationLogRecord[]>(mitigations);
+
+    useEffect(() => {
+        setLocalMitigations(mitigations);
+    }, [mitigations]);
+
+    const assessmentPeriodLabel =
+        assessmentPeriod?.label ||
+        (selectedPeriod === 'all'
+            ? 'All Time (Historical)'
+            : selectedPeriod === 'weekly'
+                ? 'Last 7 Days (Weekly)'
+                : selectedPeriod === 'monthly'
+                    ? 'Last 30 Days (Monthly)'
+                    : selectedPeriod === 'yearly'
+                        ? `Current Year (${new Date().getFullYear()})`
+                        : 'Rolling 12 Months');
+
+    const formatPercentDisplay = (val?: number | null): string => {
+        if (val === undefined || val === null || isNaN(Number(val))) return '0%';
+        const num = Number(val);
+        if (num <= 0) return '0%';
+        return Number.isInteger(num) ? `${num}%` : `${num.toFixed(1)}%`;
+    };
+
+    // Dynamic, backend-computed thresholds & live tier counts (adapts to period, emergency type, & live dataset)
+    const dynLowMax = Math.round(Number(riskLegend?.thresholds?.low_max ?? riskConfig?.thresholds?.low_max ?? 20));
+    const dynModMax = Math.round(Number(riskLegend?.thresholds?.moderate_max ?? riskConfig?.thresholds?.moderate_max ?? 40));
+    const dynModHighMax = Math.round(
+        Number(riskLegend?.thresholds?.moderate_high_max ?? riskConfig?.thresholds?.moderate_high_max ?? 70)
+    );
+    const dynTierCounts = riskLegend?.tier_counts ?? {
+        high: activeHotspotsCountFallback('high'),
+        moderate_high: activeHotspotsCountFallback('moderate_high'),
+        moderate: activeHotspotsCountFallback('moderate'),
+        low: activeHotspotsCountFallback('low'),
+        no_incidents: 0,
+        zero_incident_barangays: 0,
+        total_hotspots: hotspots.length,
+    };
+    const dynTierAvgScores = riskLegend?.tier_avg_scores ?? {
+        high: activeHotspotsAvgFallback('high'),
+        moderate_high: activeHotspotsAvgFallback('moderate_high'),
+        moderate: activeHotspotsAvgFallback('moderate'),
+        low: activeHotspotsAvgFallback('low'),
+        no_incidents: 0,
+    };
+    function activeHotspotsCountFallback(tier: 'high' | 'moderate_high' | 'moderate' | 'low'): number {
+        return hotspots.filter((h) => {
+            const r = h.effective_rank ?? 0;
+            if (tier === 'high') return r >= 4;
+            if (tier === 'moderate_high') return r === 3;
+            if (tier === 'moderate') return r === 2;
+            return r === 1;
+        }).length;
+    }
+    function activeHotspotsAvgFallback(tier: 'high' | 'moderate_high' | 'moderate' | 'low'): number {
+        const matched = hotspots.filter((h) => {
+            const r = h.effective_rank ?? 0;
+            if (tier === 'high') return r >= 4;
+            if (tier === 'moderate_high') return r === 3;
+            if (tier === 'moderate') return r === 2;
+            return r === 1;
+        });
+        if (matched.length === 0) return 0;
+        const sum = matched.reduce((acc, h) => acc + Number(h.raw_risk_score_percent ?? h.risk_score_percent ?? 0), 0);
+        return Math.round((sum / matched.length) * 10) / 10;
+    }
 
     const handleOpenManualModal = () => {
         let target = {
@@ -706,7 +866,7 @@ export default function AccidentHeatmapView({
 
     // Keep local filter state synced if server props update
     useEffect(() => {
-        setSelectedPeriod(filters.period || 'all');
+        setSelectedPeriod(filters.period || 'rolling_12m');
         setSelectedYears(Array.isArray(filters.years) ? filters.years : []);
         setSelectedMonths(Array.isArray(filters.months) ? filters.months : []);
         setSelectedBarangays(Array.isArray(filters.barangays) ? filters.barangays : []);
@@ -742,6 +902,7 @@ export default function AccidentHeatmapView({
         return theme === 'dark' ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/light-v11';
     };
     const [hoveredBarangay, setHoveredBarangay] = useState<{
+        hotspotCode?: string;
         barangayName: string;
         locationName?: string;
         normName: string;
@@ -752,7 +913,14 @@ export default function AccidentHeatmapView({
         riskTextColor: string;
         incidentCount: number;
         rawResolvedCount?: number;
+        weightedIncidentScore?: number;
         dynamicRiskScore?: number;
+        riskScorePercent?: number;
+        baseRiskScorePercent?: number;
+        priorityFloorPercent?: number;
+        priorityEscalated?: boolean;
+        highestPriority?: string;
+        assessmentPeriod?: string;
         effectiveRank?: number;
         dominantType: string;
         typeBreakdown: Array<{ type: string; count: number; color: string }>;
@@ -919,6 +1087,10 @@ export default function AccidentHeatmapView({
                     'totalIncidentsCount',
                     'validCoordinatesCount',
                     'referenceDate',
+                    'assessmentPeriod',
+                    'riskConfig',
+                    'riskLegend',
+                    'mitigations',
                 ],
                 data: buildFilterParams(),
             });
@@ -952,6 +1124,10 @@ export default function AccidentHeatmapView({
                     'totalIncidentsCount',
                     'validCoordinatesCount',
                     'referenceDate',
+                    'assessmentPeriod',
+                    'riskConfig',
+                    'riskLegend',
+                    'mitigations',
                 ],
                 data: buildFilterParams(),
             });
@@ -1011,12 +1187,12 @@ export default function AccidentHeatmapView({
     };
 
     const handleResetFilters = () => {
-        setSelectedPeriod('all');
+        setSelectedPeriod('rolling_12m');
         setSelectedYears([]);
         setSelectedMonths([]);
         setSelectedBarangays([]);
         setSelectedEmergencyTypes([]);
-        setSelectedStatus('all');
+        setSelectedStatus('resolved');
         setMinThreshold(1);
         setSelectedHotspot(null);
 
@@ -1111,7 +1287,9 @@ export default function AccidentHeatmapView({
     // Human-readable summary of active filters (displayed inside ManualPinModal map)
     const activeFilterSummary = useMemo(() => {
         const parts: string[] = [];
-        if (selectedPeriod !== 'all') {
+        if (selectedPeriod === 'rolling_12m') {
+            parts.push('Rolling 12 Months');
+        } else if (selectedPeriod !== 'all') {
             parts.push(
                 selectedPeriod === 'weekly'
                     ? 'Weekly'
@@ -1119,6 +1297,8 @@ export default function AccidentHeatmapView({
                         ? 'Monthly'
                         : 'Yearly'
             );
+        } else {
+            parts.push('All Time (Historical)');
         }
         if (selectedYears.length > 0) parts.push(`Year: ${selectedYears.join(', ')}`);
         if (selectedMonths.length > 0) {
@@ -1329,237 +1509,6 @@ export default function AccidentHeatmapView({
         return 0;
     };
 
-    // Dynamic Time-Decay Risk Model constants (mirrors backend DynamicHeatmapRiskService)
-    const DECAY_CONSTANT = 0.1155;
-    const DAYS_PER_MONTH = 30;
-    const PRIORITY_RECENCY_MONTHS = 6;
-
-    // Resolve reference date based on backend prop or active historical filters
-    const effectiveReferenceDate = useMemo(() => {
-        if (referenceDate) {
-            const parsed = new Date(referenceDate);
-            if (!isNaN(parsed.getTime())) {
-                return parsed;
-            }
-        }
-        const now = new Date();
-        const years = selectedYears.map((y) => parseInt(y, 10)).filter((y) => !isNaN(y) && y >= 2000 && y <= 2100);
-        const months = selectedMonths.map((m) => parseInt(m, 10)).filter((m) => !isNaN(m) && m >= 1 && m <= 12);
-
-        if (years.length > 0 && months.length > 0) {
-            const targetYear = Math.max(...years);
-            const targetMonth = Math.max(...months);
-            const endOfMonth = new Date(targetYear, targetMonth, 0, 23, 59, 59);
-            if (endOfMonth.getTime() < now.getTime()) return endOfMonth;
-            return now;
-        }
-        if (years.length > 0) {
-            const targetYear = Math.max(...years);
-            if (targetYear < now.getFullYear()) {
-                return new Date(targetYear, 11, 31, 23, 59, 59);
-            }
-            return now;
-        }
-        if (months.length > 0) {
-            const targetMonth = Math.max(...months);
-            const endOfMonth = new Date(now.getFullYear(), targetMonth, 0, 23, 59, 59);
-            if (endOfMonth.getTime() < now.getTime()) return endOfMonth;
-            return now;
-        }
-        return now;
-    }, [referenceDate, selectedYears, selectedMonths]);
-
-    const isValidGeoCoordinate = (lat: number | null | undefined, lng: number | null | undefined): boolean => {
-        if (lat === null || lat === undefined || lng === null || lng === undefined) return false;
-        const nLat = Number(lat);
-        const nLng = Number(lng);
-        if (isNaN(nLat) || isNaN(nLng)) return false;
-        if (nLat < -90 || nLat > 90 || nLng < -180 || nLng > 180) return false;
-        if (Math.abs(nLat) < 0.000001 && Math.abs(nLng) < 0.000001) return false;
-        return true;
-    };
-
-    const isQualifyingResolvedIncident = (inc: IncidentRecord): boolean => {
-        if (inc.is_manual_pin) return false;
-        if (inc.is_prank) return false;
-        const status = (inc.status || '').toLowerCase().trim();
-        if (status !== 'resolved') return false;
-        if (!isValidGeoCoordinate(inc.latitude, inc.longitude)) return false;
-        if (!(inc.incident_type || '').trim() && !inc.incident_type_id) return false;
-        const rawDate = inc.recorded_at || inc.created_at;
-        if (!rawDate) return false;
-        const parsed = new Date(rawDate);
-        if (isNaN(parsed.getTime())) return false;
-        return true;
-    };
-
-    // Dynamic Time-Decay Risk Scoring for a 20-meter cluster:
-    // - Exponential decay: w_i = exp(-0.1155 * t_i), t_i = max(0, daysElapsed / 30)
-    // - All / Multiple Types: 0 No Incidents | <2.5 Low | 2.5-<4.5 Moderate | 4.5-<8.5 Mod-High | >=8.5 High
-    // - 1 Specific Type:      0 No Incidents | <1.5 Low | 1.5-<2.5 Moderate | 2.5-<3.5 Mod-High | >=3.5 High
-    // - Time-aware Priority Escalation: High (4) / Moderate-High (3) within last 6 months only
-    const evaluateClusterDynamicRisk = (
-        clusterIncidents: IncidentRecord[],
-        isSpecificType: boolean,
-        refDate: Date
-    ) => {
-        let rawResolvedCount = 0;
-        let weightedTotal = 0;
-        let priorityRank = 0;
-
-        for (const inc of clusterIncidents) {
-            if (!isQualifyingResolvedIncident(inc)) continue;
-            const rawDate = inc.recorded_at || inc.created_at;
-            if (!rawDate) continue;
-            const incDate = new Date(rawDate);
-            if (isNaN(incDate.getTime())) continue;
-            if (incDate.getTime() > refDate.getTime()) continue;
-
-            rawResolvedCount++;
-            const daysElapsed = Math.max(0, (refDate.getTime() - incDate.getTime()) / (1000 * 60 * 60 * 24));
-            const ageMonths = Math.max(0, daysElapsed / DAYS_PER_MONTH);
-            weightedTotal += Math.exp(-DECAY_CONSTANT * ageMonths);
-
-            if (ageMonths <= PRIORITY_RECENCY_MONTHS) {
-                const p = (inc.priority || '').toLowerCase().trim();
-                let incPRank = 0;
-                if (p.includes('mod-high') || p.includes('moderate-high') || p.includes('moderate high')) {
-                    incPRank = 3;
-                } else if (p.includes('high') || p.includes('critical')) {
-                    incPRank = 4;
-                }
-                if (incPRank > priorityRank) priorityRank = incPRank;
-            }
-        }
-
-        let countRank = 0;
-        if (rawResolvedCount > 0 && weightedTotal > 0) {
-            if (isSpecificType) {
-                if (weightedTotal >= 3.5) countRank = 4;
-                else if (weightedTotal >= 2.5) countRank = 3;
-                else if (weightedTotal >= 1.5) countRank = 2;
-                else countRank = 1;
-            } else {
-                if (weightedTotal >= 8.5) countRank = 4;
-                else if (weightedTotal >= 4.5) countRank = 3;
-                else if (weightedTotal >= 2.5) countRank = 2;
-                else countRank = 1;
-            }
-        }
-
-        // Pure Dynamic Risk Score classification: risk level and color strictly match the legend score thresholds
-        const effectiveRank = rawResolvedCount === 0 ? 0 : countRank;
-        const dynamicRiskScore = rawResolvedCount === 0 ? 0 : Math.round(weightedTotal * 100) / 100;
-
-        const isRed = effectiveRank >= 4;
-        const isOrange = effectiveRank === 3;
-        const isYellow = effectiveRank === 2;
-        const isBlue = effectiveRank === 1;
-        const isGreen = effectiveRank === 0;
-
-        const color = isRed
-            ? '#EF4444'
-            : isOrange
-                ? '#F97316'
-                : isYellow
-                    ? '#FACC15'
-                    : isBlue
-                        ? '#3B82F6'
-                        : '#22C55E';
-
-        const riskLevel = isRed
-            ? 'High'
-            : isOrange
-                ? 'Moderate-High'
-                : isYellow
-                    ? 'Moderate'
-                    : isBlue
-                        ? 'Low'
-                        : 'No Incidents';
-
-        const level = isRed
-            ? 'HIGH RISK'
-            : isOrange
-                ? 'MODERATE-HIGH RISK'
-                : isYellow
-                    ? 'MODERATE RISK'
-                    : isBlue
-                        ? 'LOW RISK'
-                        : 'NO INCIDENTS';
-
-        const classification = isRed
-            ? 'High Risk Area'
-            : isOrange
-                ? 'Moderate-High Risk Area'
-                : isYellow
-                    ? 'Moderate Risk Area'
-                    : isBlue
-                        ? 'Low Risk Area'
-                        : 'No Incidents';
-
-        const intensity = (isRed ? 'Critical' : isOrange ? 'High' : 'Moderate') as HotspotRecord['intensity'];
-        const intensityClass = (isRed ? 'critical' : isOrange ? 'high' : 'moderate') as HotspotRecord['intensity_class'];
-        const badgeText = riskLevel;
-
-        return {
-            rawResolvedCount,
-            dynamicRiskScore,
-            countRank,
-            priorityRank,
-            effectiveRank,
-            riskLevel,
-            isRed,
-            isOrange,
-            isYellow,
-            isBlue,
-            isGreen,
-            color,
-            level,
-            classification,
-            intensity,
-            intensityClass,
-            badgeText,
-        };
-    };
-
-    const classifyClusterRisk = (
-        scoreOrCount: number,
-        isSpecificType: boolean,
-        explicitRankOverride?: number | null
-    ) => {
-        const rank =
-            explicitRankOverride !== undefined && explicitRankOverride !== null
-                ? explicitRankOverride
-                : scoreOrCount <= 0
-                    ? 0
-                    : isSpecificType
-                        ? scoreOrCount >= 3.5 ? 4 : scoreOrCount >= 2.5 ? 3 : scoreOrCount >= 1.5 ? 2 : 1
-                        : scoreOrCount >= 8.5 ? 4 : scoreOrCount >= 4.5 ? 3 : scoreOrCount >= 2.5 ? 2 : 1;
-
-        const isRed = rank >= 4;
-        const isOrange = rank === 3;
-        const isYellow = rank === 2;
-        const isBlue = rank === 1;
-        const isGreen = rank === 0;
-
-        const riskLevel = isRed ? 'High' : isOrange ? 'Moderate-High' : isYellow ? 'Moderate' : isBlue ? 'Low' : 'No Incidents';
-
-        return {
-            isRed,
-            isOrange,
-            isYellow,
-            isBlue,
-            isGreen,
-            color: isRed ? '#EF4444' : isOrange ? '#F97316' : isYellow ? '#FACC15' : isBlue ? '#3B82F6' : '#22C55E',
-            riskLevel,
-            level: isRed ? 'HIGH RISK' : isOrange ? 'MODERATE-HIGH RISK' : isYellow ? 'MODERATE RISK' : isBlue ? 'LOW RISK' : 'NO INCIDENTS',
-            classification: isRed ? 'High Risk Area' : isOrange ? 'Moderate-High Risk Area' : isYellow ? 'Moderate Risk Area' : isBlue ? 'Low Risk Area' : 'No Incidents',
-            intensity: (isRed ? 'Critical' : isOrange ? 'High' : 'Moderate') as HotspotRecord['intensity'],
-            intensityClass: (isRed ? 'critical' : isOrange ? 'high' : 'moderate') as HotspotRecord['intensity_class'],
-            badgeText: riskLevel,
-        };
-    };
-
     /**
      * Generate a 20-meter circular buffer polygon around a geographic [lng, lat] point.
      * Uses geodesic spherical earth formula with 36 vertices.
@@ -1582,203 +1531,47 @@ export default function AccidentHeatmapView({
         return polygon([ring]);
     };
 
-    /**
-     * Helper to match an incident cluster / hotspot against the selected Risk Level filter.
-     * Supports exact risk tiers ('low', 'moderate_only', 'mod_high_only', 'high')
-     * as well as cumulative thresholds ('1'/'all', '2', '3', '5', '9').
-     */
-    const matchesRiskFilter = (
-        spotLevel: string,
-        effectiveRank: number,
-        filterVal: number | string,
-        isSpecificType: boolean
-    ): boolean => {
-        const fStr = String(filterVal).toLowerCase().trim();
-        if (fStr === '1' || fStr === 'all' || !fStr) {
-            return true;
-        }
-
-        if (fStr === 'low') {
-            return effectiveRank === 1 || spotLevel === 'LOW RISK';
-        }
-
-        if (fStr === 'moderate_only') {
-            return effectiveRank === 2 || spotLevel === 'MODERATE RISK';
-        }
-
-        if (fStr === 'moderate_plus') {
-            return effectiveRank >= 2;
-        }
-
-        if (fStr === 'mod_high_only') {
-            return effectiveRank === 3 || spotLevel === 'MODERATE-HIGH RISK';
-        }
-
-        if (fStr === 'mod_high_plus') {
-            return effectiveRank >= 3;
-        }
-
-        if (fStr === 'high' || fStr === 'high_only') {
-            return effectiveRank >= 4 || spotLevel === 'HIGH RISK';
-        }
-
-        const num = Number(filterVal);
-        if (!isNaN(num)) {
-            if (num >= (isSpecificType ? 4 : 9)) {
-                return effectiveRank >= 4;
-            }
-            if (num >= (isSpecificType ? 3 : 5)) {
-                return effectiveRank >= 3;
-            }
-            if (num >= (isSpecificType ? 2 : 3)) {
-                return effectiveRank >= 2;
-            }
-            return true;
-        }
-
-        return true;
-    };
-
     // =========================================================================
-    // SMART OVERLAP-BASED 20-METER INCIDENT CIRCLE MERGING
-    // (DYNAMIC GEOGRAPHICAL BUFFER UNION)
-    // 1. Every incident has an exact configurable radius (default 20.0 meters).
-    // 2. Incident circles merge into a unified shape ONLY when their analytical
-    //    intersection area meets or exceeds the minimum overlap threshold (default 30%).
-    // 3. Circles with slight overlap (< 30%) or no overlap remain completely separate.
-    // 4. Original incident GPS coordinates are NEVER modified or moved.
+    // AUTHORITATIVE BACKEND HOTSPOTS WITH MAPBOX 20M UNION GEOMETRY
+    // Laravel backend (AccidentHeatmapController + DynamicHeatmapRiskService)
+    // is the single source of truth for spatial clustering, time-decay,
+    // percentage risk scores (0-100%), priority floors, risk levels, and rank.
+    // The frontend ONLY generates Turf 20m circle union shapes for map display.
     // =========================================================================
-    const activeHotspots = useMemo(() => {
+    const activeHotspots = useMemo<HotspotRecord[]>(() => {
+        if (!Array.isArray(hotspots) || hotspots.length === 0) {
+            return [];
+        }
+
         const circleRadiusMeters = clusterRadiusMeters;
-        const overlapThresholdRatio = clusterOverlapRatio;
 
-        // Get all valid qualifying resolved incident coordinates (excluding manual polygons which are drawn separately)
-        const valid = activeIncidents
-            .filter(
-                (i) =>
-                    i.has_coords &&
-                    isValidGeoCoordinate(i.latitude, i.longitude) &&
-                    i.geometry_type !== 'POLYGON' &&
-                    (i.is_manual_pin || isQualifyingResolvedIncident(i))
-            )
-            .sort((a, b) => a.id - b.id);
+        return hotspots.map((spot, idx) => {
+            const spotIncidents = Array.isArray(spot.incidents) ? spot.incidents : [];
+            const validCoords = spotIncidents.filter(
+                (inc) =>
+                    typeof inc.latitude === 'number' &&
+                    typeof inc.longitude === 'number' &&
+                    !isNaN(inc.latitude) &&
+                    !isNaN(inc.longitude)
+            );
 
-        if (valid.length === 0) return [];
+            const radiusM = Number(spot.radius_meters) || circleRadiusMeters;
+            let unionGeometry: any = spot.union_geometry || null;
 
-        // Adjacency graph for connected components of overlapping circles
-        // SMART OVERLAP MERGING:
-        // Circles merge into a single shape ONLY if their actual intersection area is >= 30%
-        // of the circle area. Otherwise, they remain separate circles with their own visible borders.
-        const adj: number[][] = Array.from({ length: valid.length }, () => []);
-        for (let i = 0; i < valid.length; i++) {
-            const lat1 = Number(valid[i].latitude);
-            const lng1 = Number(valid[i].longitude);
-            for (let j = i + 1; j < valid.length; j++) {
-                const lat2 = Number(valid[j].latitude);
-                const lng2 = Number(valid[j].longitude);
-                const dist = haversineMeters(lat1, lng1, lat2, lng2);
-                const overlap = calculateCircleOverlapRatio(dist, circleRadiusMeters, circleRadiusMeters, overlapThresholdRatio);
-                if (overlap.shouldMerge) {
-                    adj[i].push(j);
-                    adj[j].push(i);
-                }
-            }
-        }
+            if (!unionGeometry) {
+                const dLat = (spot.visual_latitude ?? spot.latitude) - spot.latitude;
+                const dLng = (spot.visual_longitude ?? spot.longitude) - spot.longitude;
 
-        // BFS traversal to partition incidents into merged clusters
-        const visited = new Array(valid.length).fill(false);
-        const clusters: IncidentRecord[][] = [];
-
-        for (let i = 0; i < valid.length; i++) {
-            if (visited[i]) continue;
-            const component: IncidentRecord[] = [];
-            const queue = [i];
-            visited[i] = true;
-
-            while (queue.length > 0) {
-                const curr = queue.shift()!;
-                component.push(valid[curr]);
-
-                for (const neighbor of adj[curr]) {
-                    if (!visited[neighbor]) {
-                        visited[neighbor] = true;
-                        queue.push(neighbor);
-                    }
-                }
-            }
-            clusters.push(component);
-        }
-
-        let clusterCounter = 1;
-        const built: HotspotRecord[] = clusters
-            .map((incidentsInCluster) => {
-                const sorted = [...incidentsInCluster].sort((a, b) => {
-                    const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-                    const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-                    if (timeB !== timeA) return timeB - timeA;
-                    return b.id - a.id;
-                });
-                const count = sorted.length;
-
-                // Dynamic Time-Decay Risk Scoring strictly from qualifying Resolved incidents in this cluster
-                const risk = evaluateClusterDynamicRisk(sorted, isSpecificEmergencyType, effectiveReferenceDate);
-                const {
-                    rawResolvedCount,
-                    dynamicRiskScore,
-                    countRank,
-                    priorityRank,
-                    effectiveRank,
-                    riskLevel,
-                    color,
-                    classification,
-                    intensity,
-                    intensityClass,
-                    badgeText,
-                    level,
-                } = risk;
-
-                // Centroid coordinates for marker pin placement
-                const totalLat = sorted.reduce((sum, inc) => sum + Number(inc.latitude), 0);
-                const totalLng = sorted.reduce((sum, inc) => sum + Number(inc.longitude), 0);
-                const centerLat = totalLat / count;
-                const centerLng = totalLng / count;
-
-                // Best location name & barangay
-                const primaryInc = sorted[0];
-                const locCandidate =
-                    sorted
-                        .map((i) => (i.purok_or_location || i.address || '').trim())
-                        .filter((loc) => loc && !loc.startsWith('Opol'))
-                        .sort((a, b) => b.length - a.length)[0] ||
-                    primaryInc.purok_or_location ||
-                    primaryInc.address ||
-                    'Opol, Misamis Oriental';
-
-                const brgy =
-                    sorted.map((i) => i.barangay).find((b) => b && b.toLowerCase() !== 'opol') ||
-                    primaryInc.barangay ||
-                    'Opol';
-
-                // Emergency type frequency breakdown
-                const typeFreq: Record<string, number> = {};
-                sorted.forEach((i) => {
-                    const t = i.incident_type || 'Unspecified';
-                    typeFreq[t] = (typeFreq[t] || 0) + 1;
-                });
-                const uniqueTypes = Object.entries(typeFreq)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([t]) => t);
-                const dominantType = uniqueTypes[0] || 'General Emergency';
-
-                // DYNAMIC GEOGRAPHICAL BUFFER UNION:
-                // Generate 20-meter circle polygons for each incident and union them together
-                const circlePolys = sorted.map((inc) =>
-                    create20mCirclePolygon(Number(inc.longitude), Number(inc.latitude), circleRadiusMeters)
-                );
-
-                let unionGeometry: any = circlePolys[0].geometry;
-                if (circlePolys.length > 1) {
+                if (validCoords.length <= 1) {
+                    const centerLng = spot.visual_longitude ?? spot.longitude;
+                    const centerLat = spot.visual_latitude ?? spot.latitude;
+                    unionGeometry = create20mCirclePolygon(centerLng, centerLat, radiusM).geometry;
+                } else {
+                    const circlePolys = validCoords.map((inc) =>
+                        create20mCirclePolygon(Number(inc.longitude), Number(inc.latitude), radiusM)
+                    );
                     let mergedFeature: any = circlePolys[0];
+                    unionGeometry = circlePolys[0].geometry;
                     for (let k = 1; k < circlePolys.length; k++) {
                         try {
                             const u = union(featureCollection([mergedFeature, circlePolys[k]]));
@@ -1786,205 +1579,31 @@ export default function AccidentHeatmapView({
                                 mergedFeature = u;
                                 unionGeometry = u.geometry;
                             }
-                        } catch (err) {
-                            console.warn('Turf union error in 20m cluster, keeping partial buffer:', err);
+                        } catch {
+                            // Keep partial union if a geometric degeneracy occurs
                         }
                     }
-                }
-
-                const clusterKey = `cluster_20m_${clusterCounter++}_${primaryInc.id}`;
-
-                return {
-                    cluster_key: clusterKey,
-                    cluster_id: clusterKey,
-                    latitude: centerLat,
-                    longitude: centerLng,
-                    seed_latitude: Number(primaryInc.latitude),
-                    seed_longitude: Number(primaryInc.longitude),
-                    location_name: locCandidate,
-                    barangay: brgy,
-                    incident_type: dominantType,
-                    most_common_type: dominantType,
-                    unique_types: uniqueTypes,
-                    incident_count: rawResolvedCount,
-                    raw_resolved_count: rawResolvedCount,
-                    dynamic_risk_score: dynamicRiskScore,
-                    count_rank: countRank,
-                    priority_rank: priorityRank,
-                    effective_rank: effectiveRank,
-                    risk_level: riskLevel,
-                    reference_date: effectiveReferenceDate.toISOString(),
-                    incident_ids: sorted.map((i) => i.id),
-                    incidents: sorted,
-                    recent_incidents: sorted.slice(0, 5).map((i) => ({
-                        id: i.id,
-                        type: i.incident_type,
-                        date: i.formatted_date || i.incident_date || '',
-                        status: i.status || '',
-                    })),
-                    color,
-                    level,
-                    risk_record: risk,
-                    classification,
-                    intensity,
-                    intensity_class: intensityClass,
-                    badge_text: badgeText,
-                    radius_meters: circleRadiusMeters,
-                    meets_threshold: matchesRiskFilter(level, effectiveRank, minThreshold, isSpecificEmergencyType),
-                    union_geometry: unionGeometry,
-                    latest_incident_timestamp: sorted[0]?.created_at ? new Date(sorted[0].created_at).getTime() : 0,
-                    latest_incident_id: sorted[0]?.id || 0,
-                    earliest_incident_timestamp: (() => {
-                        const ts = sorted.map((i) => (i.created_at ? new Date(i.created_at).getTime() : 0)).filter((t) => t > 0);
-                        return ts.length > 0 ? Math.min(...ts) : 0;
-                    })(),
-                    earliest_incident_id: Math.min(...sorted.map((i) => i.id)),
-                    is_manual: sorted.every((i) => i.is_manual_pin),
-                } as any;
-            });
-
-        // =========================================================================
-        // PRIORITY-BASED CIRCLE POSITION ADJUSTMENT (NEWER CIRCLE ADJUSTS, OLDER REMAINS)
-        // Rule: Old circle stays. New circle adjusts. Actual incident GPS pin never moves.
-        // If two non-merged incident circles overlap (< 40m), the newer circle's visual
-        // center is adjusted outward away from all older circles until they no longer overlap.
-        // =========================================================================
-        const minNonOverlapDistance = circleRadiusMeters * 2.0 + 0.5; // 40.5 meters
-        const maxAdjustmentIterations = 20;
-
-        // Sort clusters in strict chronological creation order: Oldest cluster first
-        const chronoClusters = [...built].sort((a, b) => {
-            // Real system incidents have seniority over freshly added manual pins
-            const aHasReal = a.incidents?.some((i) => !i.is_manual_pin);
-            const bHasReal = b.incidents?.some((i) => !i.is_manual_pin);
-            if (aHasReal && !bHasReal) return -1;
-            if (!aHasReal && bHasReal) return 1;
-
-            const timeA = Number((a as any).earliest_incident_timestamp) || 0;
-            const timeB = Number((b as any).earliest_incident_timestamp) || 0;
-            if (timeA && timeB && timeA !== timeB) return timeA - timeB;
-
-            const idA = Math.min(...(a.incident_ids || [999999]));
-            const idB = Math.min(...(b.incident_ids || [999999]));
-            return idA - idB;
-        });
-
-        // Initialize visual coordinates to actual incident coordinates
-        chronoClusters.forEach((c) => {
-            c.visual_latitude = c.latitude;
-            c.visual_longitude = c.longitude;
-        });
-
-        // Priority relaxation: older clusters stay fixed; newer cluster adjusts outward
-        for (let i = 1; i < chronoClusters.length; i++) {
-            const curr = chronoClusters[i];
-
-            for (let iter = 0; iter < maxAdjustmentIterations; iter++) {
-                let adjusted = false;
-
-                for (let j = 0; j < i; j++) {
-                    const older = chronoClusters[j];
-                    const dist = haversineMeters(
-                        older.visual_latitude!,
-                        older.visual_longitude!,
-                        curr.visual_latitude!,
-                        curr.visual_longitude!
-                    );
-
-                    if (dist < minNonOverlapDistance) {
-                        adjusted = true;
-                        let { dx, dy } = deltaLatLngToMeters(
-                            curr.visual_latitude! - older.visual_latitude!,
-                            curr.visual_longitude! - older.visual_longitude!,
-                            older.visual_latitude!
-                        );
-                        let len = Math.sqrt(dx * dx + dy * dy);
-
-                        if (len < 0.001) {
-                            const idSeed = curr.latest_incident_id || (curr.incident_ids && curr.incident_ids[0]) || i;
-                            const angle = ((Math.abs(idSeed) * 137.5) % 360) * (Math.PI / 180);
-                            dx = Math.cos(angle);
-                            dy = Math.sin(angle);
-                            len = 1.0;
-                        }
-
-                        const pushFactor = minNonOverlapDistance / len;
-                        const targetDx = dx * pushFactor;
-                        const targetDy = dy * pushFactor;
-
-                        const { dLat, dLng } = metersToDeltaLatLng(targetDx, targetDy, older.visual_latitude!);
-                        curr.visual_latitude = older.visual_latitude! + dLat;
-                        curr.visual_longitude = older.visual_longitude! + dLng;
+                    if (dLat !== 0 || dLng !== 0) {
+                        unionGeometry = translateGeometry(unionGeometry, dLng, dLat);
                     }
                 }
-
-                if (!adjusted) break;
             }
-        }
 
-        // Apply adjusted visual coordinates to the circle visualization geometry
-        built.forEach((spot) => {
-            const dLat = (spot.visual_latitude ?? spot.latitude) - spot.latitude;
-            const dLng = (spot.visual_longitude ?? spot.longitude) - spot.longitude;
+            const rankNum = spot.rank ?? idx + 1;
+            const hotspotCode =
+                spot.hotspot_code || `HOTSPOT #${String(rankNum).padStart(2, '0')}`;
 
-            if (spot.incident_count === 1) {
-                // Single incident circle: regenerate circle polygon at adjusted visual center
-                spot.union_geometry = create20mCirclePolygon(
-                    spot.visual_longitude ?? spot.longitude,
-                    spot.visual_latitude ?? spot.latitude,
-                    circleRadiusMeters
-                ).geometry;
-            } else if (dLat !== 0 || dLng !== 0) {
-                // Merged cluster: translate unified geometry by visual offset
-                spot.union_geometry = translateGeometry(spot.union_geometry, dLng, dLat);
-            }
+            return {
+                ...spot,
+                rank: rankNum,
+                hotspot_code: hotspotCode,
+                union_geometry: unionGeometry,
+                is_manual:
+                    spot.is_manual ??
+                    (spotIncidents.length > 0 && spotIncidents.every((i) => Boolean(i.is_manual_pin))),
+            };
         });
-
-        return built
-            .filter((spot) =>
-                matchesRiskFilter(
-                    spot.level || '',
-                    spot.effective_rank ?? 0,
-                    minThreshold,
-                    isSpecificEmergencyType
-                )
-            )
-            .sort((a, b) => {
-                // 1. Primary Sort: Effective Risk Rank (High -> Mod-High -> Moderate -> Low -> No Incidents)
-                const rankA = a.effective_rank ?? 0;
-                const rankB = b.effective_rank ?? 0;
-                if (rankB !== rankA) {
-                    return rankB - rankA;
-                }
-                // 2. Secondary Sort: Higher Dynamic Weighted Risk Score first
-                const scoreA = a.dynamic_risk_score ?? 0;
-                const scoreB = b.dynamic_risk_score ?? 0;
-                if (Math.abs(scoreB - scoreA) > 0.0001) {
-                    return scoreB - scoreA;
-                }
-                // 3. Tertiary Tie-breaker: Raw Resolved Incident Count descending
-                const countA = a.raw_resolved_count ?? a.incident_count ?? 0;
-                const countB = b.raw_resolved_count ?? b.incident_count ?? 0;
-                if (countB !== countA) {
-                    return countB - countA;
-                }
-                // 4. Fallback Tie-breaker: Most recent incident timestamp first
-                const timeA = Number((a as any).latest_incident_timestamp) || 0;
-                const timeB = Number((b as any).latest_incident_timestamp) || 0;
-                if (timeB !== timeA) {
-                    return timeB - timeA;
-                }
-                return (Number((b as any).latest_incident_id) || 0) - (Number((a as any).latest_incident_id) || 0);
-            })
-            .map((spot, idx) => ({ ...spot, rank: idx + 1 }));
-    }, [
-        activeIncidents,
-        minThreshold,
-        isSpecificEmergencyType,
-        clusterRadiusMeters,
-        clusterOverlapRatio,
-        effectiveReferenceDate,
-    ]);
+    }, [hotspots, clusterRadiusMeters]);
 
     // Set of manual pin IDs (polygons and points) that are absorbed/superseded by a NEWER manual polygon area of matching emergency type
     const absorbedManualPinIds = useMemo(() => {
@@ -2397,21 +2016,27 @@ export default function AccidentHeatmapView({
                     // Fallback to unclipped polygon if geometric degenerate
                 }
 
-                const risk =
-                    (spot as any).risk_record ||
-                    classifyClusterRisk(spot.dynamic_risk_score ?? 0, isSpecificEmergencyType, spot.effective_rank);
+                const isRedSpot = (spot.effective_rank ?? 0) >= 4 || spot.color === '#EF4444';
 
                 return {
                     type: 'Feature' as const,
                     properties: {
                         cluster_key: spot.cluster_key,
-                        color: spot.color || risk.color,
-                        risk_level: spot.risk_level || risk.riskLevel,
-                        risk_level_upper: spot.level || risk.level,
-                        risk_color: spot.color || risk.color,
+                        hotspot_code: spot.hotspot_code || `HOTSPOT #${String(spot.rank ?? 1).padStart(2, '0')}`,
+                        color: spot.color || '#3B82F6',
+                        risk_level: spot.risk_level || spot.badge_text || 'No Incidents',
+                        risk_level_upper: spot.level || 'NO INCIDENTS',
+                        risk_color: spot.color || '#3B82F6',
                         incident_count: spot.raw_resolved_count ?? spot.incident_count,
                         raw_resolved_count: spot.raw_resolved_count ?? spot.incident_count,
-                        dynamic_risk_score: spot.dynamic_risk_score ?? 0,
+                        weighted_incident_score: spot.weighted_incident_score ?? spot.dynamic_risk_score ?? 0,
+                        dynamic_risk_score: spot.weighted_incident_score ?? spot.dynamic_risk_score ?? 0,
+                        risk_score_percent: spot.risk_score_percent ?? 0,
+                        base_risk_score_percent: spot.base_risk_score_percent ?? 0,
+                        priority_floor_percent: spot.priority_floor_percent ?? 0,
+                        priority_escalated: Boolean(spot.priority_escalated),
+                        highest_priority: spot.highest_priority || 'None',
+                        assessment_period: spot.assessment_period || assessmentPeriodLabel,
                         effective_rank: spot.effective_rank ?? 0,
                         visual_latitude: spot.visual_latitude ?? spot.latitude,
                         visual_longitude: spot.visual_longitude ?? spot.longitude,
@@ -2419,11 +2044,11 @@ export default function AccidentHeatmapView({
                         longitude: spot.longitude,
                         barangay_name: brgyName,
                         location_name: spot.location_name,
-                        dominant_type: dominant ? dominant.type : spot.incident_type || 'None',
+                        dominant_type: spot.dominant_emergency_type || (dominant ? dominant.type : spot.incident_type || 'None'),
                         type_breakdown_json: JSON.stringify(breakdown),
                         radius_meters: spot.radius_meters || 20,
                         classification: spot.classification,
-                        is_red: risk.isRed,
+                        is_red: isRedSpot,
                         is_merged: (spot.raw_resolved_count ?? spot.incident_count ?? 1) > 1,
                         is_zero_incident: (spot.raw_resolved_count ?? spot.incident_count ?? 0) === 0,
                         is_manual: Boolean(
@@ -2689,10 +2314,12 @@ export default function AccidentHeatmapView({
             : 'Barangay Area';
 
         const resolvedCount = spot.raw_resolved_count ?? spot.incident_count ?? 0;
-        const dynamicScore = spot.dynamic_risk_score ?? 0;
+        const weightedScore = spot.weighted_incident_score ?? spot.dynamic_risk_score ?? 0;
+        const riskPercent = spot.risk_score_percent ?? 0;
         const canonicalRiskLevel = spot.risk_level || spot.badge_text || 'No Incidents';
 
         const pinData = {
+            hotspotCode: spot.hotspot_code || (spot.rank ? `HOTSPOT #${String(spot.rank).padStart(2, '0')}` : undefined),
             barangayName: brgyLabel,
             locationName: spot.location_name || '',
             normName: spot.cluster_key,
@@ -2703,9 +2330,16 @@ export default function AccidentHeatmapView({
             riskTextColor: 'text-white',
             incidentCount: resolvedCount,
             rawResolvedCount: resolvedCount,
-            dynamicRiskScore: dynamicScore,
+            weightedIncidentScore: weightedScore,
+            dynamicRiskScore: weightedScore,
+            riskScorePercent: riskPercent,
+            baseRiskScorePercent: spot.base_risk_score_percent ?? riskPercent,
+            priorityFloorPercent: spot.priority_floor_percent ?? 0,
+            priorityEscalated: Boolean(spot.priority_escalated),
+            highestPriority: spot.highest_priority || 'None',
+            assessmentPeriod: spot.assessment_period || assessmentPeriodLabel,
             effectiveRank: spot.effective_rank ?? 0,
-            dominantType: spot.most_common_type || spot.incident_type || 'Emergency',
+            dominantType: spot.dominant_emergency_type || spot.most_common_type || spot.incident_type || 'Emergency',
             typeBreakdown: breakdown,
             radiusMeters: spot.radius_meters || 20,
             incidents: clusterIncidents,
@@ -2757,9 +2391,30 @@ export default function AccidentHeatmapView({
         closeInspectorPanel();
     };
 
-    // Select and inspect individual incident marker clicked on the map
+    // Select and inspect individual incident marker clicked on the map (linked to authoritative backend hotspot)
     const handleIncidentMarkerClick = (inc: IncidentRecord) => {
         setLegendMode('emergency_types');
+        const parentHotspot = activeHotspots.find(
+            (s) =>
+                (Array.isArray(s.incident_ids) && s.incident_ids.includes(inc.id)) ||
+                (Array.isArray(s.incidents) && s.incidents.some((i) => i.id === inc.id))
+        );
+
+        if (parentHotspot) {
+            const sortedIncidents = [...(parentHotspot.incidents || [])].sort((a, b) => {
+                const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+                const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+                if (timeB !== timeA) return timeB - timeA;
+                return b.id - a.id;
+            });
+            const targetIdx = Math.max(0, sortedIncidents.findIndex((i) => i.id === inc.id));
+            setSelectedHotspot(parentHotspot);
+            setActiveIncidentIdx(targetIdx);
+            setCopiedCoord(false);
+            pinHotspotPopup(parentHotspot);
+            return;
+        }
+
         const official = getOfficialEmergencyType(inc);
         const color = official ? official.hex : NEUTRAL_GRAY_COLOR;
         const typeName = official ? official.name : inc.incident_type || 'Unclassified';
@@ -2773,7 +2428,13 @@ export default function AccidentHeatmapView({
             incident_type: inc.incident_type,
             incident_type_id: inc.incident_type_id,
             most_common_type: typeName,
-            incident_count: 1,
+            dominant_emergency_type: typeName,
+            incident_count: inc.status === 'resolved' ? 1 : 0,
+            raw_resolved_count: inc.status === 'resolved' ? 1 : 0,
+            weighted_incident_score: 0,
+            risk_score_percent: 0,
+            highest_priority: inc.priority || 'None',
+            assessment_period: assessmentPeriodLabel,
             intensity: 'Moderate',
             intensity_class: 'moderate',
             color: color,
@@ -2795,20 +2456,23 @@ export default function AccidentHeatmapView({
         setActiveIncidentIdx(0);
         setCopiedCoord(false);
 
-        const singleRisk = evaluateClusterDynamicRisk([inc], isSpecificEmergencyType, effectiveReferenceDate);
         const pinData = {
             barangayName: inc.barangay || 'Opol Area',
             locationName: inc.area_name || inc.address || inc.purok_or_location || '',
             normName: `inc_${inc.id}`,
-            riskLevel: singleRisk.riskLevel,
-            riskColor: singleRisk.color,
-            riskLabel: singleRisk.riskLevel,
+            riskLevel: inc.risk_level || 'No Incidents',
+            riskColor: color,
+            riskLabel: inc.risk_level || 'No Incidents',
             riskBadgeBg: 'bg-slate-700/60',
             riskTextColor: 'text-white',
-            incidentCount: singleRisk.rawResolvedCount,
-            rawResolvedCount: singleRisk.rawResolvedCount,
-            dynamicRiskScore: singleRisk.dynamicRiskScore,
-            effectiveRank: singleRisk.effectiveRank,
+            incidentCount: inc.status === 'resolved' ? 1 : 0,
+            rawResolvedCount: inc.status === 'resolved' ? 1 : 0,
+            weightedIncidentScore: 0,
+            dynamicRiskScore: 0,
+            riskScorePercent: 0,
+            highestPriority: inc.priority || 'None',
+            assessmentPeriod: assessmentPeriodLabel,
+            effectiveRank: 0,
             dominantType: typeName,
             typeBreakdown: [{ type: typeName, count: 1, color: color }],
             radiusMeters: 15,
@@ -2975,10 +2639,14 @@ export default function AccidentHeatmapView({
             }
 
             const resolvedCount = Number(p.raw_resolved_count ?? p.incident_count ?? 0);
-            const dynamicScore = Number(p.dynamic_risk_score ?? matchedSpot?.dynamic_risk_score ?? 0);
+            const weightedScore = Number(
+                p.weighted_incident_score ?? p.dynamic_risk_score ?? matchedSpot?.weighted_incident_score ?? 0
+            );
+            const riskPercent = Number(p.risk_score_percent ?? matchedSpot?.risk_score_percent ?? 0);
             const riskLevelLabel = p.risk_level || matchedSpot?.risk_level || 'Low';
 
             const data = {
+                hotspotCode: p.hotspot_code || matchedSpot?.hotspot_code,
                 barangayName: p.barangay_name || 'Barangay Area',
                 locationName: p.location_name || '',
                 normName: key,
@@ -2989,9 +2657,16 @@ export default function AccidentHeatmapView({
                 riskTextColor: 'text-white',
                 incidentCount: resolvedCount,
                 rawResolvedCount: resolvedCount,
-                dynamicRiskScore: dynamicScore,
+                weightedIncidentScore: weightedScore,
+                dynamicRiskScore: weightedScore,
+                riskScorePercent: riskPercent,
+                baseRiskScorePercent: Number(p.base_risk_score_percent ?? matchedSpot?.base_risk_score_percent ?? riskPercent),
+                priorityFloorPercent: Number(p.priority_floor_percent ?? matchedSpot?.priority_floor_percent ?? 0),
+                priorityEscalated: Boolean(p.priority_escalated ?? matchedSpot?.priority_escalated),
+                highestPriority: p.highest_priority || matchedSpot?.highest_priority || 'None',
+                assessmentPeriod: p.assessment_period || matchedSpot?.assessment_period || assessmentPeriodLabel,
                 effectiveRank: Number(p.effective_rank ?? matchedSpot?.effective_rank ?? 0),
-                dominantType: p.dominant_type || 'None',
+                dominantType: p.dominant_type || matchedSpot?.dominant_emergency_type || 'None',
                 typeBreakdown: breakdown,
                 radiusMeters: Number(p.radius_meters) || 20,
                 incidents: clusterIncidents,
@@ -3206,10 +2881,14 @@ export default function AccidentHeatmapView({
             }
 
             const resolvedCount = Number(p.raw_resolved_count ?? p.incident_count ?? 0);
-            const dynamicScore = Number(p.dynamic_risk_score ?? matchedSpot?.dynamic_risk_score ?? 0);
+            const weightedScore = Number(
+                p.weighted_incident_score ?? p.dynamic_risk_score ?? matchedSpot?.weighted_incident_score ?? 0
+            );
+            const riskPercent = Number(p.risk_score_percent ?? matchedSpot?.risk_score_percent ?? 0);
             const riskLevelLabel = p.risk_level || matchedSpot?.risk_level || 'Low';
 
             const data = {
+                hotspotCode: p.hotspot_code || matchedSpot?.hotspot_code,
                 barangayName: p.barangay_name || 'Barangay Area',
                 locationName: p.location_name || '',
                 normName: key,
@@ -3220,9 +2899,16 @@ export default function AccidentHeatmapView({
                 riskTextColor: 'text-white',
                 incidentCount: resolvedCount,
                 rawResolvedCount: resolvedCount,
-                dynamicRiskScore: dynamicScore,
+                weightedIncidentScore: weightedScore,
+                dynamicRiskScore: weightedScore,
+                riskScorePercent: riskPercent,
+                baseRiskScorePercent: Number(p.base_risk_score_percent ?? matchedSpot?.base_risk_score_percent ?? riskPercent),
+                priorityFloorPercent: Number(p.priority_floor_percent ?? matchedSpot?.priority_floor_percent ?? 0),
+                priorityEscalated: Boolean(p.priority_escalated ?? matchedSpot?.priority_escalated),
+                highestPriority: p.highest_priority || matchedSpot?.highest_priority || 'None',
+                assessmentPeriod: p.assessment_period || matchedSpot?.assessment_period || assessmentPeriodLabel,
                 effectiveRank: Number(p.effective_rank ?? matchedSpot?.effective_rank ?? 0),
-                dominantType: p.dominant_type || 'None',
+                dominantType: p.dominant_type || matchedSpot?.dominant_emergency_type || 'None',
                 typeBreakdown: breakdown,
                 radiusMeters: Number(p.radius_meters) || 20,
                 incidents: clusterIncidents,
@@ -3287,174 +2973,223 @@ export default function AccidentHeatmapView({
                 />
 
                 {/* UNIFIED FILTER TOOLBAR CARD */}
-                <div className="bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Time Period Filter: All Time | Weekly | Monthly | Yearly */}
-                        <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-white/10 p-0.5 text-xs font-medium">
-                            {[
-                                { id: 'all', label: 'All Time' },
-                                { id: 'weekly', label: 'Weekly' },
-                                { id: 'monthly', label: 'Monthly' },
-                                { id: 'yearly', label: 'Yearly' },
-                            ].map((preset) => (
-                                <button
-                                    key={preset.id}
-                                    type="button"
-                                    onClick={() => {
-                                        setSelectedPeriod(preset.id);
-                                        applyFilters({ period: preset.id });
-                                    }}
-                                    className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${selectedPeriod === preset.id
-                                        ? 'bg-[#F61509] text-white font-semibold shadow-sm shadow-[#F61509]/25'
-                                        : 'text-slate-700 dark:text-slate-300 font-semibold hover:text-slate-950 dark:hover:text-white'
+                <div className="bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {/* Time Period Filter: Rolling 12M (Default) | All Time (Historical) | Weekly | Monthly | Yearly */}
+                            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-white/10 p-0.5 text-xs font-medium">
+                                {[
+                                    { id: 'rolling_12m', label: 'Rolling 12M' },
+                                    { id: 'all', label: 'All Time' },
+                                    { id: 'weekly', label: 'Weekly' },
+                                    { id: 'monthly', label: 'Monthly' },
+                                    { id: 'yearly', label: 'Yearly' },
+                                ].map((preset) => (
+                                    <button
+                                        key={preset.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedPeriod(preset.id);
+                                            setSelectedYears([]);
+                                            setSelectedMonths([]);
+                                            applyFilters({ period: preset.id, years: [], months: [] });
+                                        }}
+                                        className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                                            selectedPeriod === preset.id && selectedYears.length === 0 && selectedMonths.length === 0
+                                                ? 'bg-[#F61509] text-white font-semibold shadow-sm shadow-[#F61509]/25'
+                                                : 'text-slate-700 dark:text-slate-300 font-semibold hover:text-slate-950 dark:hover:text-white'
                                         }`}
-                                >
-                                    {preset.label}
-                                </button>
-                            ))}
+                                        title={
+                                            preset.id === 'rolling_12m'
+                                                ? 'Current operational risk baseline (most recent 12 months)'
+                                                : preset.id === 'all'
+                                                    ? 'Historical analysis mode across all recorded years'
+                                                    : `Filter incidents by ${preset.label}`
+                                        }
+                                    >
+                                        {preset.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Multi-Select Years */}
+                            <MultiSelectFilterCombobox
+                                values={selectedYears}
+                                onChange={(nextYears) => {
+                                    setSelectedYears(nextYears);
+                                    const nextPeriod = nextYears.length > 0 ? 'all' : selectedPeriod;
+                                    if (nextYears.length > 0) setSelectedPeriod('all');
+                                    applyFilters({ years: nextYears, period: nextPeriod });
+                                }}
+                                options={yearFilterOptions}
+                                allLabel="All Years"
+                                searchable={false}
+                            />
+
+                            {/* Multi-Select Months */}
+                            <MultiSelectFilterCombobox
+                                values={selectedMonths}
+                                onChange={(nextMonths) => {
+                                    setSelectedMonths(nextMonths);
+                                    const nextPeriod = nextMonths.length > 0 ? 'all' : selectedPeriod;
+                                    if (nextMonths.length > 0) setSelectedPeriod('all');
+                                    applyFilters({ months: nextMonths, period: nextPeriod });
+                                }}
+                                options={MONTH_OPTIONS}
+                                allLabel="All Months"
+                                searchPlaceholder="Search month..."
+                            />
+
+                            {/* Multi-Select Barangays (check 1, 2, 3+ barangays at once) */}
+                            <MultiSelectFilterCombobox
+                                values={selectedBarangays}
+                                onChange={(nextBarangays) => {
+                                    setSelectedBarangays(nextBarangays);
+                                    applyFilters({ barangays: nextBarangays });
+                                }}
+                                options={barangayFilterOptions}
+                                allLabel={`All Barangays (${opolBarangays.length || 14})`}
+                                searchPlaceholder="Search barangay..."
+                            />
+
+                            {/* Multi-Select Emergency / Hazard Types (DB types + Custom Manual Pin types) */}
+                            <MultiSelectFilterCombobox
+                                values={selectedEmergencyTypes}
+                                onChange={(nextTypes) => {
+                                    setSelectedEmergencyTypes(nextTypes);
+                                    if (nextTypes.length > 0) {
+                                        setLegendMode('emergency_types');
+                                    }
+                                    applyFilters({ emergency_types: nextTypes });
+                                }}
+                                options={emergencyTypeFilterOptions}
+                                allLabel="All Emergency Types"
+                                searchPlaceholder="Search emergency or hazard..."
+                            />
+
+                            {/* Dynamic Percentage-Based Risk Level Filter (adapts to active period, type & dataset) */}
+                            <select
+                                value={String(minThreshold)}
+                                onChange={(e) => {
+                                    const rawVal = e.target.value;
+                                    const val = !isNaN(Number(rawVal)) && rawVal !== '' ? Number(rawVal) : rawVal;
+                                    setMinThreshold(val);
+                                    applyFilters({ min_threshold: val });
+                                }}
+                                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-rose-500/40 focus:border-rose-500 cursor-pointer"
+                                title="Filter hotspots by active dynamic percentage risk level"
+                            >
+                                <option value="1">
+                                    Risk Level: All Areas ({dynTierCounts.total_hotspots})
+                                </option>
+                                <option value="low">
+                                    Risk Level: Low (1%+) [{dynTierCounts.low}]
+                                </option>
+                                <option value="moderate_only">
+                                    Risk Level: Moderate ({dynLowMax}%+) [{dynTierCounts.moderate}]
+                                </option>
+                                <option value="moderate_plus">
+                                    Risk Level: Moderate &amp; Above ({dynLowMax}%+)
+                                </option>
+                                <option value="mod_high_only">
+                                    Risk Level: Moderate-High ({dynModMax}%+) [{dynTierCounts.moderate_high}]
+                                </option>
+                                <option value="mod_high_plus">
+                                    Risk Level: Mod-High &amp; Above ({dynModMax}%+)
+                                </option>
+                                <option value="high">
+                                    Risk Level: High Only ({dynModHighMax}%+) [{dynTierCounts.high}]
+                                </option>
+                            </select>
+
+                            {/* Reset Filter Button */}
+                            <button
+                                type="button"
+                                onClick={handleResetFilters}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 border border-rose-200 dark:border-rose-500/20 transition-colors cursor-pointer"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Reset</span>
+                            </button>
                         </div>
 
-                        {/* Multi-Select Years */}
-                        <MultiSelectFilterCombobox
-                            values={selectedYears}
-                            onChange={(nextYears) => {
-                                setSelectedYears(nextYears);
-                                applyFilters({ years: nextYears });
-                            }}
-                            options={yearFilterOptions}
-                            allLabel="All Years"
-                            searchable={false}
-                        />
+                        {/* Map Layers & Mitigation Log Controls */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setMitigationPrefill(null);
+                                    setIsMitigationModalOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 transition-all cursor-pointer"
+                                title="Record and monitor MDRRMO risk-reduction interventions (does not artificially alter risk scores)"
+                            >
+                                <ClipboardList className="w-3.5 h-3.5" />
+                                <span>Mitigation Log</span>
+                                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-[10px] font-bold">
+                                    {localMitigations.length}
+                                </span>
+                            </button>
 
-                        {/* Multi-Select Months */}
-                        <MultiSelectFilterCombobox
-                            values={selectedMonths}
-                            onChange={(nextMonths) => {
-                                setSelectedMonths(nextMonths);
-                                applyFilters({ months: nextMonths });
-                            }}
-                            options={MONTH_OPTIONS}
-                            allLabel="All Months"
-                            searchPlaceholder="Search month..."
-                        />
+                            <button
+                                type="button"
+                                onClick={() => setShowRiskZones(!showRiskZones)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${showRiskZones
+                                    ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-slate-50 dark:bg-slate-800/90 border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                    }`}
+                                title="Toggle color-coded geographical incident risk zones"
+                            >
+                                <Shield className="w-3.5 h-3.5" />
+                                <span>Risk Zones</span>
+                            </button>
 
-                        {/* Multi-Select Barangays (check 1, 2, 3+ barangays at once) */}
-                        <MultiSelectFilterCombobox
-                            values={selectedBarangays}
-                            onChange={(nextBarangays) => {
-                                setSelectedBarangays(nextBarangays);
-                                applyFilters({ barangays: nextBarangays });
-                            }}
-                            options={barangayFilterOptions}
-                            allLabel={`All Barangays (${opolBarangays.length || 14})`}
-                            searchPlaceholder="Search barangay..."
-                        />
-
-                        {/* Multi-Select Emergency / Hazard Types (DB types + Custom Manual Pin types) */}
-                        <MultiSelectFilterCombobox
-                            values={selectedEmergencyTypes}
-                            onChange={(nextTypes) => {
-                                const nextIsSpecificSingle = nextTypes.length === 1;
-                                let nextThreshold = minThreshold;
-                                if (typeof minThreshold === 'number' || !isNaN(Number(minThreshold))) {
-                                    const num = Number(minThreshold);
-                                    if (nextIsSpecificSingle) {
-                                        if (num === 3) nextThreshold = 2;
-                                        else if (num === 5) nextThreshold = 3;
-                                        else if (num === 9) nextThreshold = 4;
-                                    } else {
-                                        if (num === 2) nextThreshold = 3;
-                                        else if (num === 3) nextThreshold = 5;
-                                        else if (num === 4) nextThreshold = 9;
-                                    }
-                                }
-
-                                setSelectedEmergencyTypes(nextTypes);
-                                if (nextTypes.length > 0) {
-                                    setLegendMode('emergency_types');
-                                }
-                                if (nextThreshold !== minThreshold) {
-                                    setMinThreshold(nextThreshold);
-                                }
-                                applyFilters({ emergency_types: nextTypes, min_threshold: nextThreshold });
-                            }}
-                            options={emergencyTypeFilterOptions}
-                            allLabel="All Emergency Types"
-                            searchPlaceholder="Search emergency or hazard..."
-                        />
-
-                        {/* Easy-to-Understand Risk Level Filter (replaces technical Threshold label) */}
-                        <select
-                            value={String(minThreshold)}
-                            onChange={(e) => {
-                                const rawVal = e.target.value;
-                                const val = !isNaN(Number(rawVal)) && rawVal !== '' ? Number(rawVal) : rawVal;
-                                setMinThreshold(val);
-                                applyFilters({ min_threshold: val });
-                            }}
-                            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-rose-500/40 focus:border-rose-500 cursor-pointer"
-                            title="Filter map areas by incident risk level"
-                        >
-                            {isSpecificEmergencyType ? (
-                                <>
-                                    <option value="1">Risk Level: All Areas</option>
-                                    <option value="low">Risk Level: Low (&lt; 1.5)</option>
-                                    <option value="moderate_only">Risk Level: Moderate (1.5–2.49)</option>
-                                    <option value="moderate_plus">Risk Level: Moderate &amp; Above (1.5+)</option>
-                                    <option value="mod_high_only">Risk Level: Moderate-High (2.5–3.49)</option>
-                                    <option value="mod_high_plus">Risk Level: Mod-High &amp; Above (2.5+)</option>
-                                    <option value="high">Risk Level: High Only (3.5+)</option>
-                                </>
-                            ) : (
-                                <>
-                                    <option value="1">Risk Level: All Areas</option>
-                                    <option value="low">Risk Level: Low (&lt; 2.5)</option>
-                                    <option value="moderate_only">Risk Level: Moderate (2.5–4.49)</option>
-                                    <option value="moderate_plus">Risk Level: Moderate &amp; Above (2.5+)</option>
-                                    <option value="mod_high_only">Risk Level: Moderate-High (4.5–8.49)</option>
-                                    <option value="mod_high_plus">Risk Level: Mod-High &amp; Above (4.5+)</option>
-                                    <option value="high">Risk Level: High Only (8.5+)</option>
-                                </>
-                            )}
-                        </select>
-
-                        {/* Reset Filter Button */}
-                        <button
-                            type="button"
-                            onClick={handleResetFilters}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 border border-rose-200 dark:border-rose-500/20 transition-colors cursor-pointer"
-                        >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Reset</span>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowBarangayBoundaries(!showBarangayBoundaries)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${showBarangayBoundaries
+                                    ? 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/35 text-indigo-700 dark:text-indigo-300'
+                                    : 'bg-slate-50 dark:bg-slate-800/90 border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                    }`}
+                            >
+                                <Compass className="w-3.5 h-3.5" />
+                                <span>Boundaries</span>
+                            </button>
+                        </div>
                     </div>
 
-                    {/* Map Layers & Style Toggles */}
-                    <div className="flex items-center gap-1.5">
-                        <button
-                            type="button"
-                            onClick={() => setShowRiskZones(!showRiskZones)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${showRiskZones
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-slate-50 dark:bg-slate-800/90 border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    {/* Active Assessment Period & Operational Mode Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold border ${
+                                    assessmentPeriod?.is_historical_mode
+                                        ? 'bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30'
+                                        : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
                                 }`}
-                            title="Toggle color-coded geographical incident risk zones"
-                        >
-                            <Shield className="w-3.5 h-3.5" />
-                            <span>Risk Zones</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setShowBarangayBoundaries(!showBarangayBoundaries)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${showBarangayBoundaries
-                                ? 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/35 text-indigo-700 dark:text-indigo-300'
-                                : 'bg-slate-50 dark:bg-slate-800/90 border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                                }`}
-                        >
-                            <Compass className="w-3.5 h-3.5" />
-                            <span>Boundaries</span>
-                        </button>
+                            >
+                                <Calendar className="w-3 h-3" />
+                                <span>
+                                    {assessmentPeriod?.is_historical_mode ? 'Historical Analysis:' : 'Operational Baseline:'}{' '}
+                                    {assessmentPeriodLabel}
+                                </span>
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                                Adaptive Index ({riskLegend?.profile_label || 'Rolling 12M • All Types'}) • Half-life:{' '}
+                                <strong className="text-slate-700 dark:text-slate-200">
+                                    {riskLegend?.half_life_days ?? riskConfig?.half_life_days ?? 180}d
+                                </strong>{' '}
+                                • Scale:{' '}
+                                <strong className="text-slate-700 dark:text-slate-200">
+                                    {Number(riskLegend?.scale_factor ?? riskConfig?.scale_factor ?? 5).toFixed(1)}
+                                </strong>
+                                {riskLegend?.is_data_adapted ? (
+                                    <span className="ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 text-[10px] font-bold">
+                                        Live Data Calibrated
+                                    </span>
+                                ) : null}
+                            </span>
+                        </div>
                     </div>
                 </div>
 
@@ -3707,6 +3442,7 @@ export default function AccidentHeatmapView({
                                                         }}
                                                     />
                                                     <h4 className="font-bold text-xs text-white leading-tight break-words">
+                                                        {hoveredBarangay.hotspotCode ? `${hoveredBarangay.hotspotCode} • ` : ''}
                                                         {hoveredBarangay.barangayName}
                                                     </h4>
                                                 </div>
@@ -3729,7 +3465,7 @@ export default function AccidentHeatmapView({
                                             </button>
                                         </div>
 
-                                        {/* 2-Column Stats: Risk Level & Total Incidents */}
+                                        {/* Stats: Risk Score %, Risk Level, Actual Incidents, Weighted Score, Priority, Period */}
                                         {Boolean(
                                             hoveredBarangay.isManual ||
                                             hoveredBarangay.incidents?.some((i) => i.is_manual_pin) ||
@@ -3758,17 +3494,33 @@ export default function AccidentHeatmapView({
                                             </div>
                                         ) : (
                                             <div className="space-y-1.5 my-2">
-                                                <div className="grid grid-cols-2 gap-1.5">
+                                                <div className="p-2 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-between gap-2">
+                                                    <div className="flex flex-col">
+                                                        <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
+                                                            Current Risk Score
+                                                        </span>
+                                                        <span
+                                                            className="font-mono font-black text-base leading-tight"
+                                                            style={{
+                                                                color:
+                                                                    hoveredBarangay.riskColor !== 'transparent'
+                                                                        ? hoveredBarangay.riskColor
+                                                                        : '#FFFFFF',
+                                                            }}
+                                                        >
+                                                            {formatPercentDisplay(hoveredBarangay.riskScorePercent ?? 0)}
+                                                        </span>
+                                                    </div>
                                                     <div
-                                                        className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center cursor-pointer hover:border-blue-400/50 hover:bg-white/[0.08] transition-all"
+                                                        className="text-right cursor-pointer"
                                                         onClick={() => setLegendMode('risk_zones')}
                                                         title="Switch legend to Risk Levels"
                                                     >
-                                                        <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
+                                                        <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold block">
                                                             Risk Level
                                                         </span>
                                                         <span
-                                                            className="font-bold text-[11px] mt-0.5 leading-snug break-words"
+                                                            className="font-bold text-[11px]"
                                                             style={{
                                                                 color:
                                                                     hoveredBarangay.riskColor !== 'transparent'
@@ -3779,26 +3531,53 @@ export default function AccidentHeatmapView({
                                                             {hoveredBarangay.riskLevel}
                                                         </span>
                                                     </div>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-1.5">
                                                     <div className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center">
                                                         <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
-                                                            Resolved Incidents
+                                                            Actual Incidents
                                                         </span>
-                                                        <div className="flex items-baseline gap-1 mt-0.5">
-                                                            <span className="font-extrabold text-sm text-white">
-                                                                {hoveredBarangay.rawResolvedCount ?? hoveredBarangay.incidentCount}
-                                                            </span>
-                                                            <span className="text-[9.5px] text-slate-400">
+                                                        <span className="font-extrabold text-xs text-white mt-0.5">
+                                                            {hoveredBarangay.rawResolvedCount ?? hoveredBarangay.incidentCount}{' '}
+                                                            <span className="text-[9.5px] font-normal text-slate-400">
                                                                 {(hoveredBarangay.rawResolvedCount ?? hoveredBarangay.incidentCount) === 1 ? 'case' : 'cases'}
                                                             </span>
-                                                        </div>
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-1.5 rounded-lg bg-white/[0.04] border border-white/10 flex flex-col justify-center">
+                                                        <span className="text-[8.5px] uppercase tracking-wider text-slate-400 font-semibold">
+                                                            Weighted Score
+                                                        </span>
+                                                        <span className="font-mono font-extrabold text-xs text-white mt-0.5">
+                                                            {Number(hoveredBarangay.weightedIncidentScore ?? hoveredBarangay.dynamicRiskScore ?? 0).toFixed(2)}
+                                                        </span>
                                                     </div>
                                                 </div>
-                                                <div className="p-2 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2">
-                                                    <span className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
-                                                        Dynamic Risk Score
-                                                    </span>
-                                                    <span className="font-mono font-extrabold text-xs text-white">
-                                                        {Number(hoveredBarangay.dynamicRiskScore ?? 0).toFixed(2)}
+                                                <div className="grid grid-cols-2 gap-1.5 text-[9.5px]">
+                                                    <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/10">
+                                                        <span className="text-[8px] uppercase tracking-wider text-slate-400 font-semibold block">
+                                                            Dominant Type
+                                                        </span>
+                                                        <span className="text-slate-100 font-semibold truncate block" title={hoveredBarangay.dominantType}>
+                                                            {hoveredBarangay.dominantType}
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/10">
+                                                        <span className="text-[8px] uppercase tracking-wider text-slate-400 font-semibold block">
+                                                            Highest Priority
+                                                        </span>
+                                                        <span className="text-slate-100 font-semibold truncate block">
+                                                            {hoveredBarangay.highestPriority || 'None'}
+                                                            {hoveredBarangay.priorityEscalated
+                                                                ? ` (Floor ${formatPercentDisplay(hoveredBarangay.priorityFloorPercent)})`
+                                                                : ''}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <div className="px-2 py-1 rounded-md bg-white/[0.03] border border-white/10 flex items-center justify-between text-[9px] text-slate-300">
+                                                    <span className="text-slate-400 uppercase font-semibold">Period</span>
+                                                    <span className="font-semibold truncate max-w-[160px]" title={hoveredBarangay.assessmentPeriod || assessmentPeriodLabel}>
+                                                        {hoveredBarangay.assessmentPeriod || assessmentPeriodLabel}
                                                     </span>
                                                 </div>
                                             </div>
@@ -3825,7 +3604,7 @@ export default function AccidentHeatmapView({
                                 )}
 
                             {/* ON-MAP LEGEND (Bottom Left) - ALWAYS VISIBLE ZOOM IN OR OUT */}
-                                <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#0b1329]/95 border border-slate-200/90 dark:border-white/10 backdrop-blur-md rounded-xl px-3.5 py-3 shadow-2xl z-10 w-[248px] select-none pointer-events-auto transition-all">
+                                <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#0b1329]/95 border border-slate-200/90 dark:border-white/10 backdrop-blur-md rounded-xl px-3.5 py-3 shadow-2xl z-10 w-[276px] select-none pointer-events-auto transition-all">
                                     {/* Header with Switcher between Emergency Types and Risk Levels */}
                                     <div className="pb-2 mb-2 border-b border-slate-200 dark:border-white/10">
                                             <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-white/[0.07] p-0.5 rounded-lg w-full">
@@ -3893,59 +3672,120 @@ export default function AccidentHeatmapView({
                                                 </div>
                                             </div>
                                         ) : (
-                                            /* TAB 2: RISK CLASSIFICATION */
+                                            /* TAB 2: DYNAMIC ADAPTIVE PERCENTAGE RISK CLASSIFICATION (0-100%) */
                                             <div className="space-y-1.5">
+                                                {/* Active Dynamic Profile Banner */}
+                                                <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-slate-100/90 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[9.5px]">
+                                                    <span
+                                                        className="font-bold text-slate-700 dark:text-slate-200 truncate"
+                                                        title={`Adaptive scale factor: ${Number(riskLegend?.scale_factor ?? riskConfig?.scale_factor ?? 5).toFixed(2)} • Filtered resolved incidents: ${riskLegend?.filtered_resolved_count ?? 0}`}
+                                                    >
+                                                        {riskLegend?.profile_label || 'Rolling 12M • All Types'}
+                                                    </span>
+                                                    <span
+                                                        className={`px-1.5 py-0.2 rounded text-[8.5px] font-extrabold uppercase shrink-0 tabular-nums ${
+                                                            riskLegend?.is_data_adapted
+                                                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30'
+                                                                : 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30'
+                                                        }`}
+                                                        title={
+                                                            riskLegend?.is_data_adapted
+                                                                ? `Scale & cutoffs dynamically calibrated from ${riskLegend.filtered_resolved_count ?? 0} resolved incidents across ${riskLegend.dataset_sample_size} active hotspots`
+                                                                : 'Scale & cutoffs dynamically adapted to active period & emergency type filter'
+                                                        }
+                                                    >
+                                                        {riskLegend?.filtered_resolved_count !== undefined
+                                                            ? `${riskLegend.filtered_resolved_count} Resolved`
+                                                            : riskLegend?.is_data_adapted
+                                                                ? 'Live Adaptive'
+                                                                : 'Adaptive'}
+                                                    </span>
+                                                </div>
+
                                                 <div className="flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold text-slate-400 dark:text-slate-400 pb-0.5">
-                                                    <span>Risk Level</span>
-                                                    <span>Risk Score</span>
+                                                    <span>Risk Level (Live)</span>
+                                                    <span>Avg Score (%)</span>
                                                 </div>
                                                 <div className="space-y-1.5 text-[11px]">
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <div className="flex items-center gap-2 min-w-0">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] shadow-[0_0_6px_#EF4444] shrink-0" />
                                                             <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">High</span>
+                                                            <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-full bg-red-500/10 text-red-700 dark:text-red-300 tabular-nums">
+                                                                {dynTierCounts.high}
+                                                            </span>
                                                         </div>
-                                                        <span className="px-1.5 py-0.5 rounded bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
-                                                            {isSpecificEmergencyType ? '3.5+' : '8.5+'}
+                                                        <span
+                                                            className="px-2 py-0.5 rounded bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap"
+                                                            title={`Live average risk score of ${dynTierCounts.high} High hotspot(s) (cutoff: > ${dynModHighMax}%)`}
+                                                        >
+                                                            {formatPercentDisplay(dynTierAvgScores.high)}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <div className="flex items-center gap-2 min-w-0">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#F97316] shadow-[0_0_6px_#F97316] shrink-0" />
                                                             <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">Moderate-High</span>
+                                                            <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-full bg-orange-500/10 text-orange-700 dark:text-orange-300 tabular-nums">
+                                                                {dynTierCounts.moderate_high}
+                                                            </span>
                                                         </div>
-                                                        <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
-                                                            {isSpecificEmergencyType ? '2.5 – 3.49' : '4.5 – 8.49'}
+                                                        <span
+                                                            className="px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap"
+                                                            title={`Live average risk score of ${dynTierCounts.moderate_high} Moderate-High hotspot(s) (cutoff: > ${dynModMax}% – ${dynModHighMax}%)`}
+                                                        >
+                                                            {formatPercentDisplay(dynTierAvgScores.moderate_high)}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <div className="flex items-center gap-2 min-w-0">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#FACC15] shadow-[0_0_6px_#FACC15] shrink-0" />
                                                             <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">Moderate</span>
+                                                            <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-full bg-yellow-500/15 text-yellow-800 dark:text-yellow-300 tabular-nums">
+                                                                {dynTierCounts.moderate}
+                                                            </span>
                                                         </div>
-                                                        <span className="px-1.5 py-0.5 rounded bg-yellow-500/10 text-yellow-700 dark:text-yellow-300 border border-yellow-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
-                                                            {isSpecificEmergencyType ? '1.5 – 2.49' : '2.5 – 4.49'}
+                                                        <span
+                                                            className="px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-700 dark:text-yellow-300 border border-yellow-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap"
+                                                            title={`Live average risk score of ${dynTierCounts.moderate} Moderate hotspot(s) (cutoff: > ${dynLowMax}% – ${dynModMax}%)`}
+                                                        >
+                                                            {formatPercentDisplay(dynTierAvgScores.moderate)}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <div className="flex items-center gap-2 min-w-0">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6] shadow-[0_0_6px_#3B82F6] shrink-0" />
                                                             <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">Low</span>
+                                                            <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 tabular-nums">
+                                                                {dynTierCounts.low}
+                                                            </span>
                                                         </div>
-                                                        <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
-                                                            {isSpecificEmergencyType ? '< 1.5' : '< 2.5'}
+                                                        <span
+                                                            className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap"
+                                                            title={`Live average risk score of ${dynTierCounts.low} Low hotspot(s) (cutoff: > 0% – ${dynLowMax}%)`}
+                                                        >
+                                                            {formatPercentDisplay(dynTierAvgScores.low)}
                                                         </span>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-slate-200 dark:border-white/10 text-[11px]">
-                                                    <div className="flex items-center gap-2 min-w-0">
+                                                    <div className="flex items-center gap-1.5 min-w-0">
                                                         <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E] shadow-[0_0_6px_#22C55E] shrink-0" />
                                                         <span className="text-slate-800 dark:text-slate-100 font-semibold whitespace-nowrap">No Incidents</span>
+                                                        <span
+                                                            className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 tabular-nums"
+                                                            title="Barangays with zero qualifying incidents in this view"
+                                                        >
+                                                            {dynTierCounts.zero_incident_barangays} brgy
+                                                        </span>
                                                     </div>
-                                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
-                                                        0
+                                                    <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-bold text-[10px] tabular-nums whitespace-nowrap">
+                                                        0%
                                                     </span>
                                                 </div>
+                                                <p className="text-[9px] text-slate-500 dark:text-slate-400 leading-snug pt-1">
+                                                    Live average risk score (%) per level for the active filter (hover any badge to view tier cutoff).
+                                                </p>
                                             </div>
                                         )}
                                     </div>
@@ -4078,16 +3918,99 @@ export default function AccidentHeatmapView({
                                                     {currentInspectedIncident.area_name || currentInspectedIncident.incident_type}
                                                 </h2>
                                                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug break-words mt-0.5">
+                                                    {activeSelectedHotspot.hotspot_code ? `${activeSelectedHotspot.hotspot_code} • ` : ''}
                                                     Brgy. {currentInspectedIncident.barangay || activeSelectedHotspot.barangay}
                                                 </p>
                                                 {!activeSelectedHotspot.cluster_key?.startsWith('poly_') && (
-                                                    <div className="flex items-center gap-2 flex-wrap mt-1.5 text-[10px] font-semibold">
-                                                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-200">
-                                                            Resolved: {activeSelectedHotspot.raw_resolved_count ?? activeSelectedHotspot.incident_count ?? 0}
-                                                        </span>
-                                                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-mono">
-                                                            Dynamic Risk Score: {Number(activeSelectedHotspot.dynamic_risk_score ?? 0).toFixed(2)}
-                                                        </span>
+                                                    <div className="mt-2 p-2.5 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 space-y-2 text-[10px]">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div>
+                                                                <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold block">
+                                                                    Current Risk Score
+                                                                </span>
+                                                                <span
+                                                                    className="font-mono font-black text-base leading-none"
+                                                                    style={{ color: activeSelectedHotspot.color }}
+                                                                >
+                                                                    {formatPercentDisplay(activeSelectedHotspot.risk_score_percent ?? 0)}
+                                                                </span>
+                                                            </div>
+                                                            <div className="text-right">
+                                                                <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold block">
+                                                                    Risk Level
+                                                                </span>
+                                                                <span
+                                                                    className="font-extrabold text-xs"
+                                                                    style={{ color: activeSelectedHotspot.color }}
+                                                                >
+                                                                    {activeSelectedHotspot.risk_level || activeSelectedHotspot.badge_text || 'No Incidents'}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-slate-200/70 dark:border-white/10">
+                                                            <div className="px-2 py-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.04]">
+                                                                <span className="text-[9px] text-slate-500 dark:text-slate-400 block">
+                                                                    Actual Incidents
+                                                                </span>
+                                                                <span className="font-bold text-slate-900 dark:text-white">
+                                                                    {activeSelectedHotspot.raw_resolved_count ?? activeSelectedHotspot.incident_count ?? 0} resolved
+                                                                </span>
+                                                            </div>
+                                                            <div className="px-2 py-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.04]">
+                                                                <span className="text-[9px] text-slate-500 dark:text-slate-400 block">
+                                                                    Weighted Score
+                                                                </span>
+                                                                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                                                    {Number(activeSelectedHotspot.weighted_incident_score ?? activeSelectedHotspot.dynamic_risk_score ?? 0).toFixed(2)}
+                                                                </span>
+                                                            </div>
+                                                            <div className="px-2 py-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.04]">
+                                                                <span className="text-[9px] text-slate-500 dark:text-slate-400 block">
+                                                                    Dominant Type
+                                                                </span>
+                                                                <span className="font-bold text-slate-900 dark:text-white truncate block" title={activeSelectedHotspot.dominant_emergency_type || activeSelectedHotspot.most_common_type}>
+                                                                    {activeSelectedHotspot.dominant_emergency_type || activeSelectedHotspot.most_common_type || 'General'}
+                                                                </span>
+                                                            </div>
+                                                            <div className="px-2 py-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.04]">
+                                                                <span className="text-[9px] text-slate-500 dark:text-slate-400 block">
+                                                                    Highest Priority
+                                                                </span>
+                                                                <span className="font-bold text-slate-900 dark:text-white">
+                                                                    {activeSelectedHotspot.highest_priority || 'None'}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        {activeSelectedHotspot.priority_escalated && (
+                                                            <div className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-[10px] text-amber-800 dark:text-amber-300 font-medium">
+                                                                Priority Floor Applied ({formatPercentDisplay(activeSelectedHotspot.priority_floor_percent)} min due to recent {activeSelectedHotspot.priority_floor_source || activeSelectedHotspot.highest_priority} incident; base intensity {formatPercentDisplay(activeSelectedHotspot.base_risk_score_percent)})
+                                                            </div>
+                                                        )}
+
+                                                        <div className="flex items-center justify-between gap-2 pt-1 text-[9.5px] text-slate-500 dark:text-slate-400">
+                                                            <span className="truncate">
+                                                                Period: <strong className="text-slate-700 dark:text-slate-200">{activeSelectedHotspot.assessment_period || assessmentPeriodLabel}</strong>
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setMitigationPrefill({
+                                                                        hotspot_key: activeSelectedHotspot.cluster_key,
+                                                                        location_name: activeSelectedHotspot.location_name,
+                                                                        barangay_name: activeSelectedHotspot.barangay,
+                                                                        latitude: activeSelectedHotspot.latitude,
+                                                                        longitude: activeSelectedHotspot.longitude,
+                                                                    });
+                                                                    setIsMitigationModalOpen(true);
+                                                                }}
+                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 font-semibold shrink-0 cursor-pointer"
+                                                            >
+                                                                <ClipboardList className="w-3 h-3" />
+                                                                <span>Log Mitigation</span>
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 )}
                                             </div>
@@ -4705,21 +4628,21 @@ export default function AccidentHeatmapView({
                                             </span>
                                         </div>
                                         <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300 leading-snug">
-                                            Ranked by Dynamic Risk Level &amp; Score ({
+                                            Ranked by Risk Score (%) &amp; Incident Count ({
                                                 String(minThreshold) === '1' || String(minThreshold) === 'all'
-                                                    ? 'Showing all risk levels'
+                                                    ? 'All levels: 0–100%'
                                                     : String(minThreshold) === 'low'
-                                                        ? `Showing Low Risk (${isSpecificEmergencyType ? '< 1.5' : '< 2.5'})`
+                                                        ? 'Low Risk (1%+)'
                                                         : String(minThreshold) === 'moderate_only'
-                                                            ? `Showing Moderate Risk (${isSpecificEmergencyType ? '1.5–2.49' : '2.5–4.49'})`
+                                                            ? `Moderate Risk (${dynLowMax}%+)`
                                                             : String(minThreshold) === 'moderate_plus'
-                                                                ? `Showing Moderate & Above (${isSpecificEmergencyType ? '1.5+' : '2.5+'})`
+                                                                ? `Moderate & Above (${dynLowMax}%+)`
                                                                 : String(minThreshold) === 'mod_high_only'
-                                                                    ? `Showing Moderate-High Risk (${isSpecificEmergencyType ? '2.5–3.49' : '4.5–8.49'})`
+                                                                    ? `Moderate-High (${dynModMax}%+)`
                                                                     : String(minThreshold) === 'mod_high_plus'
-                                                                        ? `Showing Mod-High & Above (${isSpecificEmergencyType ? '2.5+' : '4.5+'})`
+                                                                        ? `Mod-High & Above (${dynModMax}%+)`
                                                                         : String(minThreshold) === '4' || String(minThreshold) === '9' || String(minThreshold) === 'high'
-                                                                            ? `Showing High Risk (${isSpecificEmergencyType ? '3.5+' : '8.5+'})`
+                                                                            ? `High Risk (${dynModHighMax}%+)`
                                                                             : 'Filtered risk tier'
                                             })
                                         </p>
@@ -4789,25 +4712,49 @@ export default function AccidentHeatmapView({
                                                                 (spot as any).is_manual
                                                             );
                                                             const resolvedCount = spot.raw_resolved_count ?? spot.incident_count ?? 0;
-                                                            const dynamicScore = Number(spot.dynamic_risk_score ?? 0).toFixed(2);
+                                                            const riskPercent = spot.risk_score_percent ?? 0;
+                                                            const dominantType = spot.dominant_emergency_type || spot.most_common_type || spot.incident_type || 'General';
                                                             return (
-                                                                <div className="grid grid-cols-2 gap-2 p-2 rounded-lg bg-white dark:bg-slate-950/60 text-[10px] border border-slate-200/70 dark:border-white/5 mb-2">
-                                                                    <div>
-                                                                        <span className="text-slate-700 dark:text-slate-300 font-semibold block text-[10px]">
-                                                                            {isManualSpot ? 'Area Type' : 'Resolved Incidents'}
-                                                                        </span>
-                                                                        <span className={`font-extrabold text-xs ${isManualSpot ? 'text-violet-700 dark:text-violet-300' : 'text-amber-700 dark:text-amber-300'}`}>
-                                                                            {isManualSpot ? 'Prone Area' : `${resolvedCount} ${resolvedCount === 1 ? 'Case' : 'Cases'}`}
-                                                                        </span>
+                                                                <div className="space-y-1.5 mb-2">
+                                                                    <div className="grid grid-cols-2 gap-2 p-2 rounded-lg bg-white dark:bg-slate-950/60 text-[10px] border border-slate-200/70 dark:border-white/5">
+                                                                        <div>
+                                                                            <span className="text-slate-600 dark:text-slate-400 font-semibold block text-[9.5px]">
+                                                                                {isManualSpot ? 'Area Type' : 'Risk Score (%)'}
+                                                                            </span>
+                                                                            {isManualSpot ? (
+                                                                                <span className="font-extrabold text-xs text-violet-700 dark:text-violet-300">
+                                                                                    Prone Area
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span
+                                                                                    className="font-mono font-black text-sm leading-tight block"
+                                                                                    style={{ color: spot.color }}
+                                                                                >
+                                                                                    {formatPercentDisplay(riskPercent)}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="text-slate-600 dark:text-slate-400 font-semibold block text-[9.5px]">
+                                                                                {isManualSpot ? 'Hazard Type' : 'Actual Incidents'}
+                                                                            </span>
+                                                                            <span className="font-extrabold text-xs text-slate-900 dark:text-white leading-tight block">
+                                                                                {isManualSpot
+                                                                                    ? dominantType
+                                                                                    : `${resolvedCount} ${resolvedCount === 1 ? 'Case' : 'Cases'}`}
+                                                                            </span>
+                                                                        </div>
                                                                     </div>
-                                                                    <div>
-                                                                        <span className="text-slate-700 dark:text-slate-300 font-semibold block text-[10px]">
-                                                                            {isManualSpot ? 'Hazard Type' : 'Dynamic Risk Score'}
-                                                                        </span>
-                                                                        <span className="font-mono font-extrabold text-xs text-slate-900 dark:text-white leading-tight block">
-                                                                            {isManualSpot ? spot.most_common_type : dynamicScore}
-                                                                        </span>
-                                                                    </div>
+                                                                    {!isManualSpot && (
+                                                                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-md bg-slate-100/80 dark:bg-white/[0.03] text-[10px]">
+                                                                            <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">
+                                                                                Dominant:
+                                                                            </span>
+                                                                            <span className="font-bold text-slate-800 dark:text-slate-200 truncate" title={dominantType}>
+                                                                                {dominantType}
+                                                                            </span>
+                                                                        </div>
+                                                                    )}
                                                                 </div>
                                                             );
                                                         })()}
@@ -5006,6 +4953,21 @@ export default function AccidentHeatmapView({
                     barangayGeojson={barangayGeojson}
                     activeFilterSummary={activeFilterSummary}
                     getTypeColorHex={(typeName) => getTypeBadgeColor(typeName).hex}
+                />
+
+                {/* MITIGATION / RISK-REDUCTION INTERVENTION LOG MODAL */}
+                <MitigationLogModal
+                    isOpen={isMitigationModalOpen}
+                    onClose={() => {
+                        setIsMitigationModalOpen(false);
+                        setMitigationPrefill(null);
+                    }}
+                    userRole={userRole}
+                    opolBarangays={opolBarangays}
+                    interventionTypes={interventionTypes}
+                    mitigations={localMitigations}
+                    onMitigationsChange={setLocalMitigations}
+                    prefill={mitigationPrefill}
                 />
 
                 {/* PROFESSIONAL DELETE CONFIRMATION MODAL FOR MANUAL PINS */}

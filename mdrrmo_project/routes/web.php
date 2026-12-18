@@ -168,6 +168,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
     Route::post('/accident-heatmap/manual-pins', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'storeManualPin'])->name('accident-heatmap.manual-pins.store');
     Route::delete('/accident-heatmap/manual-pins/{manualPin}', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'destroyManualPin'])->name('accident-heatmap.manual-pins.destroy');
     Route::patch('/accident-heatmap/manual-pin-images/{manualPinImage}/grayscale', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'toggleManualPinImageGrayscale'])->name('accident-heatmap.manual-pin-images.toggle-grayscale');
+    Route::post('/accident-heatmap/mitigations', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'storeMitigation'])->name('accident-heatmap.mitigations.store');
+    Route::patch('/accident-heatmap/mitigations/{mitigation}', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'updateMitigation'])->name('accident-heatmap.mitigations.update');
+    Route::delete('/accident-heatmap/mitigations/{mitigation}', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'destroyMitigation'])->name('accident-heatmap.mitigations.destroy');
     Route::patch('/incident-images/{incidentImage}/grayscale', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'toggleImageGrayscale'])->name('incident-images.toggle-grayscale');
 
     // Dispatch Logs (Admin)
@@ -185,6 +188,9 @@ Route::prefix('dispatcher')->name('dispatcher.')->middleware(['auth', 'role:disp
     Route::post('/accident-heatmap/manual-pins', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'storeManualPin'])->name('accident-heatmap.manual-pins.store');
     Route::delete('/accident-heatmap/manual-pins/{manualPin}', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'destroyManualPin'])->name('accident-heatmap.manual-pins.destroy');
     Route::patch('/accident-heatmap/manual-pin-images/{manualPinImage}/grayscale', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'toggleManualPinImageGrayscale'])->name('accident-heatmap.manual-pin-images.toggle-grayscale');
+    Route::post('/accident-heatmap/mitigations', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'storeMitigation'])->name('accident-heatmap.mitigations.store');
+    Route::patch('/accident-heatmap/mitigations/{mitigation}', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'updateMitigation'])->name('accident-heatmap.mitigations.update');
+    Route::delete('/accident-heatmap/mitigations/{mitigation}', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'destroyMitigation'])->name('accident-heatmap.mitigations.destroy');
     Route::patch('/incident-images/{incidentImage}/grayscale', [\App\Http\Controllers\Shared\AccidentHeatmapController::class, 'toggleImageGrayscale'])->name('incident-images.toggle-grayscale');
 
     // Incidents
